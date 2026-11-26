@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_CONFIG } from '../src/core/config.mjs';
 import { cleanChildEnv } from '../src/core/ls-client.mjs';
+import { PS_LNK_HELPER_BLOCK } from '../src/core/win-shortcut.mjs';
 import { stripJsoncComments } from '../src/daemon/cdp-client.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1047,8 +1048,8 @@ export function installWindowsEnvironment({
     const patchLnkScript = [
       '$ErrorActionPreference = "Stop";',
       'try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {};',
+      PS_LNK_HELPER_BLOCK,
       `$backupDir = '${escapePsSingleQuoted(backupsDir)}';`,
-      '$sh = New-Object -ComObject WScript.Shell;',
       ...dirLines,
       '$seen = @{};',
       '$patched = @();',
@@ -1062,9 +1063,9 @@ export function installWindowsEnvironment({
       '    $seen[$lnk.FullName] = $true;',
       '    if ($lnk.Name -eq "Antigravity 自动续接助手.lnk") { continue }',
       '    try {',
-      '      $sc = $sh.CreateShortcut($lnk.FullName);',
-      '      $target = [string]$sc.TargetPath;',
-      '      $args = [string]$sc.Arguments;',
+      '      $info = [AgyHandoffWin.LnkHelper]::ReadLnk($lnk.FullName);',
+      '      $target = [string]$info[0];',
+      '      $args = [string]$info[1];',
       '      $isDirectExe = ($target -match "(?i)(^|[\\\\/])Antigravity( - Insiders)?\\.exe$");',
       '      if ($isDirectExe) {',
       '        if ($args -match "(?i)(^|\\s)--remote-debugging-port(=|\\s|$)") {',
@@ -1072,8 +1073,8 @@ export function installWindowsEnvironment({
       '        } else {',
       '          $bakName = ($lnk.Name -replace "[^a-zA-Z0-9._-]", "_") + "." + ([Math]::Abs([int64]$lnk.FullName.GetHashCode())) + ".bak";',
       '          Copy-Item -LiteralPath $lnk.FullName -Destination (Join-Path $backupDir $bakName) -Force;',
-      '          $sc.Arguments = (($args.Trim()) + " --remote-debugging-port=0").Trim();',
-      '          $sc.Save();',
+      '          $newArgs = (($args.Trim()) + " --remote-debugging-port=0").Trim();',
+      '          [AgyHandoffWin.LnkHelper]::SetArgsAndSave($lnk.FullName, $newArgs);',
       '          $patched += $lnk.FullName;',
       '        }',
       '      } elseif (($lnk.Name -match "(?i)^Antigravity") -and ($lnk.Name -notmatch "(?i)自动续接助手|auto[- ]?handoff")) {',
@@ -1084,7 +1085,7 @@ export function installWindowsEnvironment({
       '}',
       '[PSCustomObject]@{ patched = @($patched); alreadyEnabled = @($alreadyEnabled); skippedWrappers = @($skippedWrappers) } | ConvertTo-Json -Depth 4 -Compress;',
     ].join('\n');
-    const psOut = runWindowsPowerShell(patchLnkScript, { env: resolvedEnv, spawnSyncFn, timeoutMs: 12000 });
+    const psOut = runWindowsPowerShell(patchLnkScript, { env: resolvedEnv, spawnSyncFn, timeoutMs: 15000 });
     if (!psOut.skipped && psOut.status === 0 && psOut.stdout.trim()) {
       try {
         const parsed = JSON.parse(psOut.stdout.replace(/^\uFEFF/, '').trim());
@@ -1229,7 +1230,7 @@ export function installWindowsEnvironment({
       const mkShortcutScript = [
         '$ErrorActionPreference = "Stop";',
         'try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {};',
-        '$sh = New-Object -ComObject WScript.Shell;',
+        PS_LNK_HELPER_BLOCK,
         ...shortcutDirLines,
         '$targets = @();',
         ...(withDesktopShortcut
@@ -1239,17 +1240,11 @@ export function installWindowsEnvironment({
         'foreach ($t in $targets) {',
         '  $parent = Split-Path -Parent $t;',
         '  if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }',
-        '  $sc = $sh.CreateShortcut($t);',
-        '  $sc.TargetPath = "wscript.exe";',
-        `  $sc.Arguments = '"${escapePsSingleQuoted(panelVbsPath)}"';`,
-        `  $sc.WorkingDirectory = '${escapePsSingleQuoted(resolvedDataDir)}';`,
-        '  $sc.Description = "一键打开 Antigravity 自动续接助手中文控制面板与环境体检";',
-        '  $sc.IconLocation = "shell32.dll,21";',
-        '  $sc.Save();',
+        `  [AgyHandoffWin.LnkHelper]::CreateLnk($t, "wscript.exe", '"${escapePsSingleQuoted(panelVbsPath)}"', '${escapePsSingleQuoted(resolvedDataDir)}', "一键打开 Antigravity 自动续接助手中文控制面板与环境体检", "shell32.dll", 21);`,
         '}',
         `[PSCustomObject]@{ desktop = ${withDesktopShortcut ? 'if ($desktopDir) { Join-Path $desktopDir "Antigravity 自动续接助手.lnk" } else { $null }' : '$null'}; startMenu = if ($programsDir) { Join-Path $programsDir "Antigravity 自动续接助手.lnk" } else { $null } } | ConvertTo-Json -Compress;`,
       ].join('\n');
-      const scOut = runWindowsPowerShell(mkShortcutScript, { env: resolvedEnv, spawnSyncFn, timeoutMs: 8000 });
+      const scOut = runWindowsPowerShell(mkShortcutScript, { env: resolvedEnv, spawnSyncFn, timeoutMs: 15000 });
       if (!scOut.skipped && scOut.status === 0 && scOut.stdout.trim()) {
         try {
           const parsed = JSON.parse(scOut.stdout.replace(/^\uFEFF/, '').trim());

@@ -15,11 +15,18 @@ import {
   saveConfig,
 } from '../src/core/config.mjs';
 import {
+  buildModelCatalog,
+  buildModelCandidates,
   cleanChildEnv,
   copyTextToClipboard,
+  deriveModelIdFromLabel,
   discoverLanguageServers,
+  getCascadeTrajectory,
   getConversation,
+  getModelConfigData,
+  isShadowModel,
   listConversations,
+  resolveModelSpec,
   updateConversation,
   getTrajectorySummaries,
   getGeneratorMetadata,
@@ -30,12 +37,17 @@ import {
 import {
   createContextTracker,
   decodeWorkspacePaths,
+  extractModelSelectionFromContent,
 } from '../src/core/context-tracker.mjs';
 import {
   redactSecrets,
   buildHandoffPackage,
 } from '../src/core/handoff-builder.mjs';
-import { createHandoffStateMachine } from '../src/core/state-machine.mjs';
+import {
+  createHandoffStateMachine,
+  formatHandoffTitle,
+  parseHandoffTitle,
+} from '../src/core/state-machine.mjs';
 
 function makeTmpDir(prefix = 'agy-handoff-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -1200,5 +1212,655 @@ test('ls-client: unwrapWindowsBatchLauncher, direct .exe Tier 2, cmd.exe safety 
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+// ============================================================================
+// 7. Model preservation, mid-chat switching, shadow filtering & LS catalog tests
+// ============================================================================
+const SAMPLE_MODEL_CONFIG_DATA = {
+  clientModelConfigs: [
+    {
+      label: 'Gemini 4 Neon (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M532' },
+      modelId: 'gemini-4-neon-high',
+    },
+    {
+      label: 'Gemini 4 Neon (XHigh)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M535' },
+      modelId: 'gemini-4-neon-xhigh',
+    },
+    {
+      label: 'Gemini 4 Carbon (Medium)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M437' },
+      modelId: 'gemini-4-carbon-medium',
+    },
+    {
+      label: 'Gemini 4 Carbon (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M427' },
+      modelId: 'gemini-4-carbon-high',
+    },
+    {
+      label: 'Gemini 4 Hydrogen (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M525' },
+      modelId: 'gemini-4-hydrogen-high',
+    },
+    {
+      label: 'Orchestrator (Neon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M537' },
+      modelId: 'gemini-pro-orchestrator-neon',
+    },
+    {
+      label: 'Orchestrator (Carbon)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M667' },
+      modelId: 'gemini-pro-orchestrator',
+    },
+    {
+      label: 'Gemini 3.8 Flash (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M318' },
+      modelId: 'gemini-3.8-flash-high',
+    },
+    {
+      label: 'Claude Opus 5.5 (High)',
+      modelOrAlias: { model: 'MODEL_PLACEHOLDER_M402' },
+      modelId: 'claude-opus-5-5-high',
+    },
+    {
+      label: 'GPT-OSS 120B (Medium)',
+      modelOrAlias: { model: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM' },
+      modelId: 'gpt-oss-120b-medium',
+    },
+  ],
+  groupedModels: {
+    'gemini-4-carbon': {
+      displayName: 'Gemini 4 Carbon',
+      defaultThinkingSuffix: 'medium',
+      supportedThinkingLevels: [
+        { thinkingSuffix: 'low', thinkingDisplayName: 'Low' },
+        { thinkingSuffix: 'medium', thinkingDisplayName: 'Medium' },
+        { thinkingSuffix: 'high', thinkingDisplayName: 'High' },
+      ],
+    },
+  },
+};
+
+test('ls-client: model catalog mapping, offline label conversion & shadow-model detection', () => {
+  const catalog = buildModelCatalog(SAMPLE_MODEL_CONFIG_DATA);
+  assert.equal(catalog.size, 10);
+
+  // Bidirectional catalog lookup: display label <-> modelId <-> MODEL_* enum
+  const fromLabel = resolveModelSpec('Gemini 4 Neon (XHigh)', catalog);
+  assert.equal(fromLabel.modelId, 'gemini-4-neon-xhigh');
+  assert.equal(fromLabel.modelEnum, 'MODEL_PLACEHOLDER_M535');
+  assert.equal(fromLabel.displayName, 'Gemini 4 Neon (XHigh)');
+  assert.deepEqual(fromLabel.candidates, ['gemini-4-neon-xhigh', 'MODEL_PLACEHOLDER_M535']);
+
+  const fromEnum = resolveModelSpec('MODEL_PLACEHOLDER_M427', catalog);
+  assert.equal(fromEnum.modelId, 'gemini-4-carbon-high');
+  assert.equal(fromEnum.displayName, 'Gemini 4 Carbon (High)');
+  assert.deepEqual(fromEnum.candidates, ['gemini-4-carbon-high', 'MODEL_PLACEHOLDER_M427']);
+
+  const fromOrch = resolveModelSpec('Orchestrator (Neon)', catalog);
+  assert.equal(fromOrch.modelId, 'gemini-pro-orchestrator-neon');
+  assert.equal(fromOrch.modelEnum, 'MODEL_PLACEHOLDER_M537');
+
+  // Bare responseModel family maps via groupedModels instead of sending an effort-less ID that 400s
+  const fromBare = resolveModelSpec('gemini-4-carbon', catalog);
+  assert.equal(fromBare.modelId, 'gemini-4-carbon-medium');
+  assert.equal(fromBare.modelEnum, 'MODEL_PLACEHOLDER_M437');
+  assert.equal(fromBare.candidates[0], 'gemini-4-carbon-medium');
+
+  // Offline label conversion (no catalog)
+  assert.equal(deriveModelIdFromLabel('Gemini 4 Neon (XHigh)'), 'gemini-4-neon-xhigh');
+  assert.equal(deriveModelIdFromLabel('Gemini 4 Neon (Extra High)'), 'gemini-4-neon-xhigh');
+  assert.equal(deriveModelIdFromLabel('Claude Opus 5.5 (High)'), 'claude-opus-5-5-high');
+  assert.equal(deriveModelIdFromLabel('Gemini 3.8 Flash (High)'), 'gemini-3.8-flash-high');
+  assert.equal(deriveModelIdFromLabel('Orchestrator (Carbon)'), 'gemini-pro-orchestrator');
+  assert.equal(deriveModelIdFromLabel('Orchestrator (Neon)'), 'gemini-pro-orchestrator-neon');
+  assert.equal(deriveModelIdFromLabel('GPT-OSS 120B (Medium)'), 'gpt-oss-120b-medium');
+
+  // Shadow/checkpoint/summarizer detection (real user models are NOT flagged)
+  assert.equal(isShadowModel('MODEL_PLACEHOLDER_M50'), true);
+  assert.equal(isShadowModel('M50'), true);
+  assert.equal(isShadowModel('gemini-3.5-flash-lite'), true);
+  assert.equal(isShadowModel('gemini-4-hydrogen-sonar'), true);
+  assert.equal(isShadowModel('gemini-4-hydrogen-high'), false);
+  assert.equal(isShadowModel('gemini-4-carbon-high'), false);
+  assert.equal(isShadowModel('MODEL_PLACEHOLDER_M535'), false);
+
+  // Merged candidate list deduplication & None handling
+  assert.deepEqual(buildModelCandidates(['None', 'Gemini 4 Carbon (High)', 'MODEL_PLACEHOLDER_M427'], catalog).candidates, [
+    'gemini-4-carbon-high',
+    'MODEL_PLACEHOLDER_M427',
+  ]);
+  assert.equal(
+    extractModelSelectionFromContent(
+      '<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Claude Opus 5.5 (High). No need to comment.\n</USER_SETTINGS_CHANGE>',
+    ),
+    'Claude Opus 5.5 (High)',
+  );
+  assert.equal(
+    extractModelSelectionFromContent(
+      '<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from Gemini 4 Neon (High) to None.\n</USER_SETTINGS_CHANGE>',
+    ),
+    '',
+  );
+});
+
+test('context-tracker: Plan-Execute offload immunity, mid-chat switches, chained staticConfig & shadow filtering', async () => {
+  const agyDir = makeTmpDir('agy-model-tracker-');
+  const planExecCid = 'bbbbbbbb-1111-2222-3333-444444444444';
+  const chainedCid = 'cccccccc-1111-2222-3333-444444444444';
+  const shadowCid = 'dddddddd-1111-2222-3333-444444444444';
+
+  const mock = await startMockHttpServer((url, body) => {
+    if (url.endsWith('/GetCascadeModelConfigData')) {
+      return { data: SAMPLE_MODEL_CONFIG_DATA };
+    }
+    if (url.endsWith('/GetConversation')) {
+      return {
+        data: {
+          id: body.conversationId,
+          metadata: { projectId: 'proj-model-test' },
+          state: { runState: 'RUN_STATE_IDLE' },
+        },
+      };
+    }
+    if (url.endsWith('/GetAllCascadeTrajectories')) {
+      return {
+        data: {
+          trajectorySummaries: {
+            [planExecCid]: {
+              stepCount: 312,
+              lastUserInputStepIndex: 305,
+              status: 'CASCADE_RUN_STATUS_IDLE',
+              annotations: { title: 'Plan Execute Session', planExecute: true },
+            },
+            [chainedCid]: {
+              stepCount: 8,
+              lastUserInputStepIndex: 0,
+              status: 'CASCADE_RUN_STATUS_IDLE',
+              annotations: { title: 'Chained Child Session' },
+            },
+            [shadowCid]: {
+              stepCount: 6,
+              lastUserInputStepIndex: 0,
+              status: 'CASCADE_RUN_STATUS_IDLE',
+              annotations: { title: 'Shadow Filtered Session' },
+            },
+          },
+        },
+      };
+    }
+    if (url.endsWith('/GetCascadeTrajectoryGeneratorMetadata')) {
+      if (body.cascadeId === planExecCid) {
+        return {
+          data: {
+            generatorMetadata: [
+              {
+                stepIndices: [307, 308],
+                chatModel: {
+                  model: 'MODEL_PLACEHOLDER_M525',
+                  responseModel: 'gemini-4-hydrogen',
+                  modelDisplayName: 'Gemini 4 Hydrogen (High)',
+                  usage: { inputTokens: '4000', cacheReadTokens: '390000', outputTokens: '600' },
+                  chatStartMetadata: {
+                    contextWindowMetadata: { estimatedTokensUsed: 435000, maxContextTokens: 512000 },
+                  },
+                },
+              },
+              {
+                chatModel: {
+                  model: 'MODEL_PLACEHOLDER_M427',
+                  modelDisplayName: 'Gemini 4 Carbon (High)',
+                  chatStartMetadata: {
+                    contextWindowMetadata: { estimatedTokensUsed: 440000, maxContextTokens: 512000 },
+                  },
+                },
+                plannerConfig: {
+                  planModel: 'MODEL_PLACEHOLDER_M427',
+                  modelName: 'gemini-4-carbon-high',
+                  planExecuteConfig: { executionModel: 'MODEL_PLACEHOLDER_M525' },
+                },
+              },
+            ],
+          },
+        };
+      }
+      if (body.cascadeId === shadowCid) {
+        return {
+          data: {
+            generatorMetadata: [
+              {
+                stepIndices: [1, 2],
+                chatModel: {
+                  model: 'MODEL_PLACEHOLDER_M535',
+                  responseModel: 'gemini-4-neon',
+                  modelDisplayName: 'Gemini 4 Neon (XHigh)',
+                  usage: { inputTokens: '5000', cacheReadTokens: '195000', outputTokens: '300' },
+                  chatStartMetadata: {
+                    contextWindowMetadata: { estimatedTokensUsed: 250000, maxContextTokens: 512000 },
+                  },
+                },
+              },
+              {
+                stepIndices: [5],
+                chatModel: {
+                  model: 'MODEL_PLACEHOLDER_M50',
+                  responseModel: 'gemini-3.5-flash-lite',
+                  usage: { inputTokens: '800', cacheReadTokens: '0', outputTokens: '100' },
+                  chatStartMetadata: {
+                    contextWindowMetadata: { estimatedTokensUsed: 800, maxContextTokens: 128000 },
+                  },
+                },
+              },
+            ],
+          },
+        };
+      }
+      return { data: { generatorMetadata: [] } };
+    }
+    if (url.endsWith('/GetCascadeTrajectory')) {
+      if (body.cascadeId === planExecCid) {
+        return {
+          data: {
+            trajectory: {
+              metadata: {
+                staticConfig: { builtinAgent: { model: 'MODEL_PLACEHOLDER_M525' } },
+              },
+              steps: [
+                {
+                  type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                  metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } },
+                  userInput: {},
+                },
+                {
+                  type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                  metadata: { sourceTrajectoryStepInfo: { stepIndex: 180 } },
+                  userInput: {
+                    userConfig: {
+                      plannerConfig: {
+                        planModel: 'MODEL_PLACEHOLDER_M532',
+                        planExecuteConfig: { executionModel: 'MODEL_PLACEHOLDER_M525' },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                  metadata: { sourceTrajectoryStepInfo: { stepIndex: 305 } },
+                  userInput: {
+                    userConfig: {
+                      plannerConfig: {
+                        planModel: 'MODEL_PLACEHOLDER_M427',
+                        planExecuteConfig: { executionModel: 'MODEL_PLACEHOLDER_M525' },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        };
+      }
+      if (body.cascadeId === chainedCid) {
+        return {
+          data: {
+            trajectory: {
+              metadata: {
+                staticConfig: { builtinAgent: { model: 'MODEL_PLACEHOLDER_M535' } },
+              },
+              steps: [
+                {
+                  type: 'CORTEX_STEP_TYPE_USER_INPUT',
+                  metadata: { sourceTrajectoryStepInfo: { stepIndex: 0 } },
+                  userInput: {},
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { data: { trajectory: { steps: [] } } };
+    }
+    return { status: 404, data: {} };
+  });
+
+  try {
+    const server = { httpPort: mock.port, csrfToken: 'tok-model' };
+    const tracker = createContextTracker({ geminiAntigravityDir: agyDir });
+
+    // 1. Reproduce Plan-Execute offload scenario:
+    // Early <USER_SETTINGS_CHANGE> beyond 64KB tail switches Neon -> Carbon,
+    // while trailing PLANNER_RESPONSEs are offloaded to gemini-4-hydrogen-high!
+    const planExecRecords = [
+      { step_index: 0, type: 'USER_INPUT', content: '<USER_REQUEST>Initial handoff</USER_REQUEST>' },
+      {
+        step_index: 46,
+        type: 'USER_INPUT',
+        content:
+          '<USER_REQUEST>Switch</USER_REQUEST><USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 4 Neon (High). No need to comment.\n</USER_SETTINGS_CHANGE>',
+      },
+      {
+        step_index: 202,
+        type: 'USER_INPUT',
+        content:
+          '<USER_REQUEST>Switch back</USER_REQUEST><USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from Gemini 4 Neon (High) to Gemini 4 Carbon (High). No need to comment.\n</USER_SETTINGS_CHANGE>',
+      },
+    ];
+    for (let i = 203; i <= 260; i++) {
+      planExecRecords.push({
+        step_index: i,
+        type: 'GENERIC',
+        content: 'p'.repeat(1600),
+      });
+    }
+    planExecRecords.push({
+      step_index: 307,
+      type: 'PLANNER_RESPONSE',
+      model: 'gemini-4-hydrogen-high',
+      input_tokens: 4000,
+      cache_read_tokens: 390000,
+      output_tokens: 500,
+    });
+    writeJsonl(
+      path.join(agyDir, 'brain', planExecCid, '.system_generated', 'logs', 'transcript.jsonl'),
+      planExecRecords,
+    );
+
+    const snapOnline = await tracker.getSessionSnapshot(planExecCid, server, { includeTrajectoryModel: true });
+    assert.equal(snapOnline.model, 'gemini-4-carbon-high');
+    assert.equal(snapOnline.modelEnum, 'MODEL_PLACEHOLDER_M427');
+    assert.equal(snapOnline.modelDisplayName, 'Gemini 4 Carbon (High)');
+    assert.equal(snapOnline.modelSource, 'user_input_config');
+
+    // Offline (no LS server): full transcript scan STILL picks <USER_SETTINGS_CHANGE> beyond 64KB tail!
+    const snapOffline = await tracker.getSessionSnapshot(planExecCid, null);
+    assert.equal(snapOffline.model, 'gemini-4-carbon-high');
+    assert.equal(snapOffline.modelDisplayName, 'Gemini 4 Carbon (High)');
+    assert.equal(snapOffline.modelSource, 'user_settings_change');
+
+    // Mid-chat switch to Claude Opus 5.5 (High) after step 305 overrides prior selection cleanly
+    fs.appendFileSync(
+      path.join(agyDir, 'brain', planExecCid, '.system_generated', 'logs', 'transcript.jsonl'),
+      JSON.stringify({
+        step_index: 310,
+        type: 'USER_INPUT',
+        content:
+          '<USER_REQUEST>Use Claude now</USER_REQUEST><USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from Gemini 4 Carbon (High) to Claude Opus 5.5 (High). No need to comment.\n</USER_SETTINGS_CHANGE>',
+      }) + '\n',
+    );
+    const snapSwitched = await tracker.getSessionSnapshot(planExecCid, server);
+    assert.equal(snapSwitched.model, 'claude-opus-5-5-high');
+    assert.equal(snapSwitched.modelEnum, 'MODEL_PLACEHOLDER_M402');
+    assert.equal(snapSwitched.modelDisplayName, 'Claude Opus 5.5 (High)');
+    assert.equal(snapSwitched.modelSource, 'user_settings_change');
+
+    // 2. Chained auto-handoff child (no manual USER_INPUT config yet) preserves staticConfig model
+    writeJsonl(
+      path.join(agyDir, 'brain', chainedCid, '.system_generated', 'logs', 'transcript.jsonl'),
+      [
+        { step_index: 0, type: 'USER_INPUT', content: '<USER_REQUEST># [auto-handoff]</USER_REQUEST>' },
+        { step_index: 1, type: 'PLANNER_RESPONSE', model: 'gemini-4-hydrogen-high', input_tokens: 1000, cache_read_tokens: 0, output_tokens: 100 },
+      ],
+    );
+    const snapChained = await tracker.getSessionSnapshot(chainedCid, server, { includeTrajectoryModel: true });
+    assert.equal(snapChained.model, 'gemini-4-neon-xhigh');
+    assert.equal(snapChained.modelEnum, 'MODEL_PLACEHOLDER_M535');
+    assert.equal(snapChained.modelSource, 'static_config');
+
+    // 3. Shadow checkpoint/summarizer model (M50 / flash-lite) at end of transcript & genMeta is ignored
+    writeJsonl(
+      path.join(agyDir, 'brain', shadowCid, '.system_generated', 'logs', 'transcript.jsonl'),
+      [
+        { step_index: 0, type: 'USER_INPUT', content: '<USER_REQUEST>Work</USER_REQUEST>' },
+        { step_index: 1, type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-xhigh', input_tokens: 5000, cache_read_tokens: 195000, output_tokens: 300 },
+        { step_index: 5, type: 'PLANNER_RESPONSE', model: 'gemini-3.5-flash-lite', input_tokens: 800, cache_read_tokens: 0, output_tokens: 100 },
+      ],
+    );
+    const snapShadow = await tracker.getSessionSnapshot(shadowCid, server);
+    assert.equal(snapShadow.model, 'gemini-4-neon-xhigh');
+    assert.equal(snapShadow.modelEnum, 'MODEL_PLACEHOLDER_M535');
+    assert.equal(snapShadow.maxTokens, 512000);
+    assert.equal(snapShadow.usedTokens, 250000);
+  } finally {
+    await mock.close();
+    fs.rmSync(agyDir, { recursive: true, force: true });
+  }
+});
+
+test('ls-client: dispatchNewConversation maps display/enum models, retries canonical alias before fallback & verifies pinned model', async () => {
+  const createBodies = [];
+  let rejectModelIdForceEnum = false;
+  let forceAllModelsFail = false;
+
+  const mock = await startMockHttpServer((url, body) => {
+    if (url.endsWith('/GetCascadeModelConfigData')) {
+      return { data: SAMPLE_MODEL_CONFIG_DATA };
+    }
+    if (url.endsWith('/CreateConversation')) {
+      createBodies.push(body);
+      if (forceAllModelsFail && body.model) {
+        return { status: 400, data: { message: `unknown model "${body.model}"` } };
+      }
+      if (rejectModelIdForceEnum && body.model === 'gemini-4-neon-xhigh') {
+        return { status: 400, data: { message: 'modelId temporarily rejected, try enum' } };
+      }
+      if (body.model === 'Gemini 4 Neon (XHigh)') {
+        return { status: 400, data: { message: 'display label not accepted' } };
+      }
+      const id =
+        body.model === 'gemini-4-neon-xhigh' || body.model === 'MODEL_PLACEHOLDER_M535'
+          ? 'conv-neon-xhigh'
+          : 'conv-default-flash';
+      return { data: { conversation: { id } } };
+    }
+    if (url.endsWith('/GetCascadeTrajectory')) {
+      const pinned =
+        body.cascadeId === 'conv-neon-xhigh' ? 'MODEL_PLACEHOLDER_M535' : 'MODEL_PLACEHOLDER_M530';
+      return {
+        data: {
+          trajectory: {
+            metadata: { staticConfig: { builtinAgent: { model: pinned } } },
+          },
+        },
+      };
+    }
+    return { status: 404, data: {} };
+  });
+
+  try {
+    const server = { httpPort: mock.port, csrfToken: 'tok-disp' };
+    assert.equal((await getModelConfigData(server)).clientModelConfigs.length, 10);
+    assert.equal(
+      (await getCascadeTrajectory(server, 'conv-neon-xhigh')).trajectory.metadata.staticConfig.builtinAgent.model,
+      'MODEL_PLACEHOLDER_M535',
+    );
+
+    // 1. Passing display label resolves to canonical modelId via LS catalog and verifies pinned model
+    const rLabel = await dispatchNewConversation({
+      server,
+      projectId: 'p1',
+      title: 'Preserve Neon XHigh',
+      model: 'Gemini 4 Neon (XHigh)',
+      promptText: 'Continue',
+      copyToClipboard: false,
+      desktopNotify: false,
+    });
+    assert.equal(rLabel.ok, true);
+    assert.equal(rLabel.newConversationId, 'conv-neon-xhigh');
+    assert.equal(rLabel.requestedModel, 'gemini-4-neon-xhigh');
+    assert.equal(rLabel.appliedModel, 'gemini-4-neon-xhigh');
+    assert.equal(rLabel.effectiveModel, 'gemini-4-neon-xhigh');
+    assert.equal(rLabel.effectiveModelEnum, 'MODEL_PLACEHOLDER_M535');
+    assert.equal(rLabel.effectiveModelDisplayName, 'Gemini 4 Neon (XHigh)');
+    assert.equal(rLabel.modelVerified, true);
+    assert.equal(rLabel.modelFallbackUsed, false);
+    assert.equal(rLabel.modelWarning, '');
+    assert.equal(createBodies[0].model, 'gemini-4-neon-xhigh');
+
+    // 2. If modelId returns 400, retries MODEL_PLACEHOLDER_M535 BEFORE ever dropping model!
+    createBodies.length = 0;
+    rejectModelIdForceEnum = true;
+    const rEnumRetry = await dispatchNewConversation({
+      server,
+      projectId: 'p1',
+      title: 'Enum Retry',
+      model: 'gemini-4-neon-xhigh',
+      promptText: 'Continue',
+      copyToClipboard: false,
+      desktopNotify: false,
+    });
+    assert.equal(rEnumRetry.ok, true);
+    assert.equal(rEnumRetry.newConversationId, 'conv-neon-xhigh');
+    assert.equal(rEnumRetry.appliedModel, 'MODEL_PLACEHOLDER_M535');
+    assert.equal(rEnumRetry.effectiveModel, 'gemini-4-neon-xhigh');
+    assert.equal(rEnumRetry.modelVerified, true);
+    assert.equal(rEnumRetry.modelFallbackUsed, false);
+    assert.deepEqual(
+      createBodies.map((b) => b.model),
+      ['gemini-4-neon-xhigh', 'MODEL_PLACEHOLDER_M535'],
+    );
+
+    // 3. Only if ALL explicit model candidates fail 4xx does it fall back to default with explicit warning
+    createBodies.length = 0;
+    rejectModelIdForceEnum = false;
+    forceAllModelsFail = true;
+    const rFallback = await dispatchNewConversation({
+      server,
+      projectId: 'p1',
+      title: 'Explicit Fallback Warning',
+      model: 'gemini-4-neon-xhigh',
+      promptText: 'Continue',
+      copyToClipboard: false,
+      desktopNotify: false,
+    });
+    assert.equal(rFallback.ok, true);
+    assert.equal(rFallback.newConversationId, 'conv-default-flash');
+    assert.equal(rFallback.requestedModel, 'gemini-4-neon-xhigh');
+    assert.equal(rFallback.appliedModel, '');
+    assert.equal(rFallback.effectiveModelEnum, 'MODEL_PLACEHOLDER_M530');
+    assert.equal(rFallback.modelFallbackUsed, true);
+    assert.ok(rFallback.modelWarning.includes('Gemini 4 Neon (XHigh)'));
+    assert.deepEqual(
+      createBodies.map((b) => ('model' in b ? b.model : null)),
+      ['gemini-4-neon-xhigh', 'MODEL_PLACEHOLDER_M535', null],
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+// ============================================================================
+// 8. Sequential handoff numbering tests ([续接 #1], [续接 #2], #3...)
+// ============================================================================
+test('state-machine & handoff-builder: sequential monotonic handoffNumber, title dedup & brief numbering', () => {
+  const tmpRoot = makeTmpDir('agy-handoff-num-');
+  const agyDir = path.join(tmpRoot, 'agy');
+  const dataDir = path.join(tmpRoot, 'data');
+
+  try {
+    // 1. parseHandoffTitle & formatHandoffTitle strip repeated/legacy prefixes cleanly
+    assert.deepEqual(parseHandoffTitle('本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 0 });
+    assert.deepEqual(parseHandoffTitle('[续接] 本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 1 });
+    assert.deepEqual(parseHandoffTitle('[续接] [续接] 本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 2 });
+    assert.deepEqual(parseHandoffTitle('[续接 #1] 本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 1 });
+    assert.deepEqual(parseHandoffTitle('[续接#3] 本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 3 });
+    assert.deepEqual(parseHandoffTitle('[续接 #2] [续接] 本地插件配置'), { baseTitle: '本地插件配置', titleNumber: 2 });
+
+    assert.equal(formatHandoffTitle('本地插件配置', 1), '[续接 #1] 本地插件配置');
+    assert.equal(formatHandoffTitle('[续接 #1] 本地插件配置', 2), '[续接 #2] 本地插件配置');
+    assert.equal(formatHandoffTitle('[续接] [续接] 本地插件配置', 3), '[续接 #3] 本地插件配置');
+    assert.equal(formatHandoffTitle('', 1), '[续接 #1] 自动交接会话');
+
+    // 2. Monotonic handoffNumber in state-machine (never resets on user input or manual handoff,
+    //    while unattendedChainDepth still resets on user input / manual trigger!)
+    const sm = createHandoffStateMachine({ dataDir });
+    const cfg = { ...DEFAULT_CONFIG, warnPercent: 75, handoffPercent: 85, countdownSec: 5, maxChainDepth: 2 };
+
+    // First handoff: root -> c1 -> [续接 #1]
+    const n1 = sm.computeNextHandoffNumber('root', '核心重构');
+    assert.equal(n1, 1);
+    const t1 = formatHandoffTitle('核心重构', n1);
+    assert.equal(t1, '[续接 #1] 核心重构');
+    sm.recordHandoffSuccess({
+      oldConversationId: 'root',
+      newConversationId: 'c1',
+      manual: false,
+      handoffNumber: n1,
+      title: t1,
+      archivePath: '/tmp/a1.md',
+    });
+    assert.equal(sm.getLineage('c1').handoffNumber, 1);
+    assert.equal(sm.getLineage('c1').title, '[续接 #1] 核心重构');
+    assert.equal(sm.getLineage('c1').unattendedChainDepth, 1);
+
+    // User replies in c1 -> unattendedChainDepth resets to 0, handoffNumber stays 1!
+    sm.evaluate(
+      { conversationId: 'c1', percent: 50, usedTokens: 50_000, maxTokens: 200_000, hasRealUserInput: true },
+      cfg,
+    );
+    assert.equal(sm.getLineage('c1').unattendedChainDepth, 0);
+    assert.equal(sm.getLineage('c1').handoffNumber, 1);
+
+    // Chained manual handoff: c1 -> c2 -> [续接 #2] (unattendedChainDepth resets to 0, handoffNumber increments to 2!)
+    const n2 = sm.computeNextHandoffNumber('c1', t1);
+    assert.equal(n2, 2);
+    const t2 = formatHandoffTitle(t1, n2);
+    assert.equal(t2, '[续接 #2] 核心重构');
+    sm.recordHandoffSuccess({
+      oldConversationId: 'c1',
+      newConversationId: 'c2',
+      manual: true,
+      handoffNumber: n2,
+      title: t2,
+      archivePath: '/tmp/a2.md',
+    });
+    assert.equal(sm.getLineage('c2').handoffNumber, 2);
+    assert.equal(sm.getLineage('c2').unattendedChainDepth, 0);
+    assert.equal(sm.getLineage('c2').title, '[续接 #2] 核心重构');
+
+    // Legacy unnumbered title NOT in ledger: '[续接] foo' -> '[续接 #2] foo' (no duplicate '[续接] [续接]')
+    const nLegacy = sm.computeNextHandoffNumber('untracked-legacy-cid', '[续接] foo');
+    assert.equal(nLegacy, 2);
+    assert.equal(formatHandoffTitle('[续接] foo', nLegacy), '[续接 #2] foo');
+
+    // Legacy doubled title NOT in ledger: '[续接] [续接] foo' -> '[续接 #3] foo'
+    const nLegacyDup = sm.computeNextHandoffNumber('untracked-dup-cid', '[续接] [续接] foo');
+    assert.equal(nLegacyDup, 3);
+    assert.equal(formatHandoffTitle('[续接] [续接] foo', nLegacyDup), '[续接 #3] foo');
+
+    // 3. handoff-builder formats `# [auto-handoff #N]` + `- 续接编号: #N` when handoffNumber > 0,
+    //    and preserves legacy `# [auto-handoff]` header when omitted/0
+    const cid = '12345678-1234-1234-1234-1234567890ab';
+    writeJsonl(
+      path.join(agyDir, 'brain', cid, '.system_generated', 'logs', 'transcript.jsonl'),
+      [{ step_index: 0, type: 'USER_INPUT', content: '<USER_REQUEST>继续开发</USER_REQUEST>' }],
+    );
+
+    const pkgNumbered = buildHandoffPackage({
+      conversationId: cid,
+      title: '[续接 #1] 核心重构',
+      model: 'gemini-4-neon-xhigh',
+      handoffNumber: 2,
+      geminiAntigravityDir: agyDir,
+      dataDir,
+    });
+    assert.equal(pkgNumbered.handoffNumber, 2);
+    assert.ok(pkgNumbered.promptText.startsWith('# [auto-handoff #2] 自动续接交接单\n'));
+    assert.ok(pkgNumbered.promptText.includes('- 续接编号: #2'));
+
+    const pkgLegacy = buildHandoffPackage({
+      conversationId: cid,
+      title: '核心重构',
+      model: 'gemini-4-neon-xhigh',
+      geminiAntigravityDir: agyDir,
+      dataDir,
+    });
+    assert.equal(pkgLegacy.handoffNumber, 0);
+    assert.ok(pkgLegacy.promptText.startsWith('# [auto-handoff] 自动续接交接单\n'));
+    assert.equal(pkgLegacy.promptText.includes('- 续接编号:'), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

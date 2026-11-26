@@ -1780,3 +1780,244 @@ test('chatbar-widget.js mounts Settings sidebar tab + Shadow DOM pane, coexists 
   assert.equal(dlg.getAttribute('data-ag-handoff-settings-open'), '1', 'hot-reload mount must restore open Settings tab');
   assert.ok(doc.getElementById('ag-auto-handoff-settings-pane'), 'hot-reload mount must re-attach settings pane');
 });
+
+// ─── 8. UI Polish, Animated Switches, Model KPI, Credits & Disclaimer ───────
+
+test('chatbar-widget.js renders animated .ah-switch toggles, 3-column KPI with model, and Card 5 credits & disclaimer in Shadow DOM', async () => {
+  const widgetSrc = fs.readFileSync(WIDGET_PATH, 'utf8');
+  const env = createMockDom({ withCodexPill: false });
+  const { doc, win, MockNode } = env;
+
+  // Build minimal Settings modal DOM
+  const dlg = new MockNode('div');
+  dlg.className = 'settings-modal-container';
+  dlg.setAttribute('role', 'dialog');
+  const splitRow = new MockNode('div');
+  splitRow.className = 'relative flex w-full h-full';
+  const sidebar = new MockNode('div');
+  sidebar.setAttribute('data-testid', 'settings-sidebar');
+  const listRoot = new MockNode('div');
+  const firstNavGroup = new MockNode('div');
+  const nativeBtn = new MockNode('button');
+  nativeBtn.setAttribute('data-testid', 'settings-nav-item-Account');
+  firstNavGroup.appendChild(nativeBtn);
+  listRoot.appendChild(firstNavGroup);
+  sidebar.appendChild(listRoot);
+  const rightPane = new MockNode('div');
+  splitRow.appendChild(sidebar);
+  splitRow.appendChild(rightPane);
+  dlg.appendChild(splitRow);
+  doc.body.appendChild(dlg);
+
+  const statusWithModel = {
+    ok: true,
+    config: {
+      enabled: true,
+      mode: 'auto',
+      warnPercent: 70,
+      handoffPercent: 85,
+      countdownSec: 8,
+      switchBehavior: 'navigate',
+      maxChainDepth: 2,
+      copyToClipboard: true,
+      desktopNotify: true,
+    },
+    snapshot: {
+      exists: true,
+      percent: 64,
+      usedTokens: 128000,
+      maxTokens: 200000,
+      stepCacheHitPercent: 93,
+      sessionCacheHitPercent: 89,
+      model: 'gemini-4-hydrogen-high',
+    },
+    decision: { phase: 'idle', countdownLeftSec: 0, chainDepth: 1, simulationActive: false },
+    lineage: { chainDepth: 1, handoffNumber: 3 },
+    recentHandoffs: [
+      {
+        oldConversationId: 'aaaa1111-0000-0000-0000-000000000000',
+        newConversationId: 'bbbb2222-0000-0000-0000-000000000000',
+        archivePath: '/tmp/h2.md',
+        chainDepth: 1,
+        handoffNumber: 3,
+        title: '[续接 #3] 自动交接会话',
+      },
+      {
+        oldConversationId: 'cccc3333-0000-0000-0000-000000000000',
+        newConversationId: 'dddd4444-0000-0000-0000-000000000000',
+        archivePath: '/tmp/legacy.md',
+        chainDepth: 2,
+      },
+    ],
+  };
+
+  const postedPatches = [];
+  vm.runInNewContext(widgetSrc, win);
+  win.__agMountAutoHandoffWidget({
+    configSig: 'sig-polish',
+    bridgeUrl: 'http://127.0.0.1:45678',
+    apiToken: 'tok-polish',
+    fetchFn: async (url, opts) => {
+      if (url.endsWith('/api/config') && opts && opts.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        postedPatches.push(body);
+        statusWithModel.config = { ...statusWithModel.config, ...body };
+        return { status: 200, json: async () => ({ ok: true, config: statusWithModel.config }) };
+      }
+      if (url.endsWith('/api/doctor')) {
+        return { status: 200, json: async () => ({ ok: true, checks: {} }) };
+      }
+      return { status: 200, json: async () => statusWithModel };
+    },
+  });
+  await new Promise((r) => setTimeout(r, 15));
+
+  // Popover: animated .ah-switch toggle + model display + hydrated metric rows
+  const pill = doc.getElementById('ag-auto-handoff-pill');
+  pill.shadowRoot.querySelector('.ah-pill-btn').dispatchEvent({ type: 'click' });
+  const pop = doc.getElementById('ag-auto-handoff-popover');
+  const popSwitch = pop.shadowRoot.querySelector('.ah-switch');
+  assert.ok(popSwitch, 'popover must render sleek .ah-switch toggle');
+  const popChk = popSwitch.querySelector('input');
+  assert.ok(popChk && popChk.type === 'checkbox', '.ah-switch must wrap input[type="checkbox"]');
+  const popMetricRows = pop.shadowRoot.querySelectorAll('.ah-metric-row').map((r) => r.textContent);
+  assert.equal(popMetricRows.some((r) => r.endsWith('--')), false, 'hydrated popover rows must not end with --');
+  assert.ok(popMetricRows.some((r) => r.includes('gemini-4-hydrogen-high')), 'popover should display snap.model');
+  assert.ok(popMetricRows.some((r) => r.includes('续接 #3')), 'popover should display lineage.handoffNumber');
+
+  // Toggle popover switch -> dispatches POST /api/config
+  popChk.checked = false;
+  popChk.dispatchEvent({ type: 'change' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(postedPatches.some((p) => p.enabled === false), true);
+
+  // Settings pane: 3-column KPI tiles, .ah-switch toggles, sequential #N + monospace history chip, Card 5 credits & disclaimer
+  const navBtn = doc.getElementById('ag-handoff-settings-nav-btn');
+  navBtn.dispatchEvent({ type: 'click' });
+  await new Promise((r) => setTimeout(r, 15));
+
+  const pane = doc.getElementById('ag-auto-handoff-settings-pane');
+  const kpiTiles = pane.shadowRoot.querySelectorAll('.ah-kpi-tile');
+  assert.equal(kpiTiles.length, 3, 'Settings pane Card 1 must render 3 KPI stat cards');
+  const spSwitches = pane.shadowRoot.querySelectorAll('.ah-switch');
+  assert.equal(spSwitches.length, 3, 'Settings pane Card 2 must render 3 animated .ah-switch toggles');
+  const histNums = pane.shadowRoot.querySelectorAll('.ah-hist-num');
+  assert.equal(histNums.length, 2, 'history items must display sequential handoff number chip (with chainDepth fallback)');
+  assert.equal(histNums[0].textContent, '续接 #3');
+  assert.equal(histNums[1].textContent, '续接 #2');
+  const histChips = pane.shadowRoot.querySelectorAll('.ah-hist-chip');
+  assert.equal(histChips.length, 2);
+  assert.equal(histChips[0].textContent, 'aaaa1111 → bbbb2222');
+  const histTitles = pane.shadowRoot.querySelectorAll('.ah-hist-title');
+  assert.equal(histTitles.length, 1);
+  assert.equal(histTitles[0].textContent, '[续接 #3] 自动交接会话');
+
+  const paneText = pane.shadowRoot.textContent;
+  assert.match(paneText, /gemini-4-hydrogen-high/);
+  assert.match(paneText, /续接 #3 · 第 1 代/);
+  assert.match(paneText, /Prefix 缓存命中/);
+  assert.match(paneText, /接力与当前模型/);
+  assert.match(paneText, /关于、致谢与免责声明/);
+  assert.match(paneText, /Google Gemini & Antigravity/);
+  assert.match(paneText, /antigravity-codex-theme/);
+  assert.match(paneText, /Antigravity-Context-Window-Monitor/);
+  assert.match(paneText, /antigravity-context-viewer/);
+  assert.match(paneText, /antigravity-panel/);
+  assert.match(paneText, /agy-powertools/);
+  assert.match(paneText, /ctx-handoff-mod/);
+  assert.match(paneText, /claude-auto-handoff/);
+  assert.match(paneText, /handoff-compact/);
+  assert.match(paneText, /catchup/);
+  assert.match(paneText, /MIT License/);
+  assert.match(paneText, /AS-IS/);
+  assert.match(paneText, /127\.0\.0\.1/);
+});
+
+test('renderStandalonePanelHtml renders live telemetry overview, all required IDs, animated switches, model XSS escaping, credits & disclaimer', () => {
+  const html = renderStandalonePanelHtml({
+    port: 42345,
+    token: 'tok-ui-polish',
+    initialStatus: {
+      config: {
+        enabled: true,
+        mode: 'auto',
+        warnPercent: 72,
+        handoffPercent: 86,
+        countdownSec: 8,
+        switchBehavior: 'navigate',
+        maxChainDepth: 2,
+        copyToClipboard: true,
+        desktopNotify: true,
+      },
+      snapshot: {
+        exists: true,
+        conversationId: '12345678-1111-2222-3333-444444444444',
+        percent: 58,
+        usedTokens: 116000,
+        maxTokens: 200000,
+        stepCacheHitPercent: 94,
+        sessionCacheHitPercent: 90,
+        model: 'gemini-4-hydrogen-high<img src=x onerror=alert(1)>',
+      },
+      decision: { phase: 'idle', countdownLeftSec: 0, chainDepth: 1, simulationActive: false },
+      lineage: { chainDepth: 1, handoffNumber: 4 },
+      recentHandoffs: [
+        {
+          oldConversationId: '11111111-aaaa',
+          newConversationId: '22222222-bbbb',
+          archivePath: '/tmp/h.md',
+          chainDepth: 1,
+          handoffNumber: 4,
+          title: '[续接 #4] <b>安全测试</b>',
+        },
+        {
+          oldConversationId: '33333333-cccc',
+          newConversationId: '44444444-dddd',
+          archivePath: '/tmp/legacy.md',
+          chainDepth: 2,
+        },
+      ],
+    },
+    doctorReport: {
+      checks: {
+        node: { ok: true, detail: 'v26.13.1' },
+        daemon: { ok: true, detail: 'PID 999' },
+      },
+    },
+  });
+
+  // Zero external resources
+  assert.doesNotMatch(html, /<script\s+src=/i);
+  assert.doesNotMatch(html, /<link\s+[^>]*href=["']https?:/i);
+
+  // Preserve all 20 required element IDs
+  const requiredIds = [
+    'cfg-enabled', 'cfg-mode', 'cfg-warn', 'cfg-handoff', 'cfg-countdown',
+    'cfg-switch', 'cfg-chain', 'cfg-clip', 'cfg-notify', 'btn-save',
+    'cfg-toast', 'act-cid', 'btn-sim', 'btn-copy', 'btn-trigger',
+    'act-toast', 'btn-doctor', 'doctor-list', 'history-box', 'daemon-pill',
+  ];
+  for (const id of requiredIds) {
+    assert.ok(html.includes(`id="${id}"`), `standalone panel must preserve element id="${id}"`);
+  }
+
+  // Telemetry overview, animated switch markup, sequential handoffNumber, XSS-escaped model & title, and credits/disclaimer footer
+  assert.match(html, /实时会话遥测概览/);
+  assert.match(html, /class="switch"/);
+  assert.match(html, /续接 #4 · 第 1 代/);
+  assert.match(html, /class="num-chip">续接 #4<\/span>/);
+  assert.match(html, /class="num-chip">续接 #2<\/span>/);
+  assert.match(html, /\[续接 #4\] &lt;b&gt;安全测试&lt;\/b&gt;/);
+  assert.equal(html.includes('<b>安全测试</b>'), false, 'history title must be HTML-escaped');
+  assert.match(html, /gemini-4-hydrogen-high&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.equal(html.includes('<img src=x onerror=alert(1)>'), false, 'model name must be HTML-escaped');
+  assert.match(html, /开源致谢与社区灵感/);
+  assert.match(html, /免责协议与隐私声明/);
+  assert.match(html, /Google Gemini &amp; Antigravity/);
+  assert.match(html, /antigravity-codex-theme/);
+  assert.match(html, /Antigravity-Context-Window-Monitor/);
+  assert.match(html, /ctx-handoff-mod/);
+  assert.match(html, /MIT License/);
+  assert.match(html, /AS-IS/);
+  assert.match(html, /127\.0\.0\.1/);
+});

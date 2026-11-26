@@ -6,6 +6,45 @@ const STALE_LOCK_MS = 120 * 1000;
 const CANCEL_COOLDOWN_MS = 5 * 60 * 1000;
 const MIN_HEADROOM_TOKENS = 40_000;
 const WINDOWS_RESERVED_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const LEADING_HANDOFF_PREFIX_RE = /^\[\s*续接(?:\s*[#＃]\s*(\d+))?\s*\]\s*/;
+
+/**
+ * Strip repeated leading `[续接]` / `[续接 #N]` / `[续接#N]` prefixes to recover `baseTitle`
+ * and extract `titleNumber` (`N` from numbered prefix, `1` for a single legacy `[续接]`,
+ * count of repeated legacy prefixes if greater, or `0` when no prefix exists).
+ */
+export function parseHandoffTitle(rawTitle) {
+  let rest = String(rawTitle || '').trim();
+  let prefixCount = 0;
+  let maxNumber = 0;
+  while (rest) {
+    const match = rest.match(LEADING_HANDOFF_PREFIX_RE);
+    if (!match) break;
+    prefixCount += 1;
+    const parsed = match[1] ? Number.parseInt(match[1], 10) : 0;
+    if (Number.isFinite(parsed) && parsed > maxNumber) {
+      maxNumber = parsed;
+    }
+    rest = rest.slice(match[0].length).trim();
+  }
+  return {
+    baseTitle: rest,
+    titleNumber: Math.max(maxNumber, prefixCount),
+  };
+}
+
+/**
+ * Format a monotonically numbered handoff conversation title without ever accumulating
+ * duplicate `[续接] [续接]` prefixes.
+ */
+export function formatHandoffTitle(rawTitle, handoffNumber) {
+  const { baseTitle } = parseHandoffTitle(rawTitle);
+  const num =
+    Number.isFinite(Number(handoffNumber)) && Number(handoffNumber) > 0
+      ? Math.floor(Number(handoffNumber))
+      : 1;
+  return `[续接 #${num}] ${baseTitle || '自动交接会话'}`;
+}
 
 function sanitizeCid(cid) {
   const safe = String(cid || '').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -23,6 +62,8 @@ function defaultSession(cid) {
     childIds: [],
     chainDepth: 0,
     unattendedChainDepth: 0,
+    handoffNumber: 0,
+    title: '',
     floorTokens: null,
     handoffCompleted: false,
     lastHandoffAt: 0,
@@ -246,12 +287,28 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
     }
   }
 
+  function computeNextHandoffNumber(parentConversationId, rawTitle = '') {
+    const parentCid = String(parentConversationId || '');
+    const ledger = readLedger();
+    const parentSession = parentCid ? ledger.sessions[parentCid] : null;
+    const { titleNumber } = parseHandoffTitle(rawTitle);
+    const parentNum = Number(parentSession?.handoffNumber || 0);
+    const parentDepth = Number(parentSession?.chainDepth || 0);
+    return Math.max(
+      Number.isFinite(parentNum) && parentNum > 0 ? Math.floor(parentNum) : 0,
+      Number.isFinite(parentDepth) && parentDepth > 0 ? Math.floor(parentDepth) : 0,
+      titleNumber,
+    ) + 1;
+  }
+
   function recordHandoffSuccess({
     oldConversationId,
     newConversationId,
     manual = false,
     floorTokens = 0,
     archivePath = '',
+    handoffNumber,
+    title = '',
   }) {
     const oldCid = String(oldConversationId || '');
     const newCid = String(newConversationId || '');
@@ -281,6 +338,14 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
       newSession.parentId = oldCid;
       newSession.chainDepth = (oldSession?.chainDepth || 0) + 1;
       newSession.unattendedChainDepth = manual ? 0 : (oldSession?.unattendedChainDepth || 0) + 1;
+      const explicitNum = Number(handoffNumber);
+      const fallbackNum =
+        Math.max(Number(oldSession?.handoffNumber || 0), Number(oldSession?.chainDepth || 0)) + 1;
+      newSession.handoffNumber =
+        Number.isFinite(explicitNum) && explicitNum > 0 ? Math.floor(explicitNum) : fallbackNum;
+      if (typeof title === 'string' && title.trim()) {
+        newSession.title = title.trim();
+      }
       newSession.floorTokens = floorTokens > 0 ? floorTokens : null;
       newSession.lastArchivePath = String(archivePath || '');
     }
@@ -299,6 +364,8 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
         children: [],
         chainDepth: 0,
         unattendedChainDepth: 0,
+        handoffNumber: 0,
+        title: '',
         lastArchivePath: '',
       };
     }
@@ -312,12 +379,21 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
       cursor = ledger.sessions[cursor]?.parentId || '';
     }
 
+    const handoffNumber =
+      Number(current.handoffNumber) > 0
+        ? Math.floor(Number(current.handoffNumber))
+        : Number(current.chainDepth) > 0
+          ? Math.floor(Number(current.chainDepth))
+          : 0;
+
     return {
       conversationId: cid,
       ancestors,
       children: [...(current.childIds || [])],
       chainDepth: current.chainDepth || 0,
       unattendedChainDepth: current.unattendedChainDepth || 0,
+      handoffNumber,
+      title: String(current.title || ''),
       lastArchivePath: current.lastArchivePath || '',
     };
   }
@@ -361,6 +437,8 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
         : baseThreshold;
 
     const chainDepth = session.chainDepth || 0;
+    const handoffNumber =
+      Number(session.handoffNumber) > 0 ? Math.floor(Number(session.handoffNumber)) : chainDepth;
     const isTyping = cid ? typingMap.get(cid) === true : false;
 
     const makeResult = (overrides) => {
@@ -374,6 +452,7 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
         pausedByTyping: false,
         blockedReason: '',
         chainDepth,
+        handoffNumber,
         floorTokens,
         effectiveThresholdPercent,
         simulationActive: false,
@@ -565,6 +644,7 @@ export function createHandoffStateMachine({ dataDir, nowFn = Date.now }) {
     setUserTyping,
     acquireExecutionLock,
     releaseExecutionLock,
+    computeNextHandoffNumber,
     recordHandoffSuccess,
     getLineage,
   };

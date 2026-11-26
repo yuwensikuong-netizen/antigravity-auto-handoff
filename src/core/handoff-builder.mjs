@@ -161,6 +161,7 @@ export function buildHandoffPackage({
   title = '',
   projectId = '',
   model = '',
+  handoffNumber = 0,
   workspacePaths = [],
   geminiAntigravityDir,
   dataDir,
@@ -246,14 +247,24 @@ export function buildHandoffPackage({
   const carriedTail = turns.slice(-3);
   const gitStatuses = collectGitStatuses(workspacePaths);
 
+  const parsedHandoffNum =
+    Number.isFinite(Number(handoffNumber)) && Number(handoffNumber) > 0
+      ? Math.floor(Number(handoffNumber))
+      : 0;
+  const headerLine =
+    parsedHandoffNum > 0
+      ? `# [auto-handoff #${parsedHandoffNum}] 自动续接交接单`
+      : '# [auto-handoff] 自动续接交接单';
+
   const sections = [];
   sections.push(
-    '# [auto-handoff] 自动续接交接单',
+    headerLine,
     '',
     '这是自动续接会话，请直接继续未完成工作，无需重复确认已完成的步骤。',
     '',
     '## 会话元信息',
     `- 原会话 ID: ${conversationId || 'unknown'}`,
+    ...(parsedHandoffNum > 0 ? [`- 续接编号: #${parsedHandoffNum}`] : []),
     `- 标题: ${title || '(无标题)'}`,
     `- Project ID: ${projectId || '(未指定)'}`,
     `- 模型: ${model || '(默认)'}`,
@@ -329,6 +340,7 @@ export function buildHandoffPackage({
   return {
     promptText,
     archivePath,
+    handoffNumber: parsedHandoffNum,
     summary: {
       userTurns: userMessages.length,
       modifiedFiles,

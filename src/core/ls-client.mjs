@@ -238,6 +238,339 @@ export async function getGeneratorMetadata(server, cascadeId) {
   );
 }
 
+export async function getModelConfigData(server, { timeoutMs = 4000 } = {}) {
+  return postLocalRpc(
+    server,
+    '/exa.language_server_pb.LanguageServerService/GetCascadeModelConfigData',
+    {
+      metadata: {
+        ideName: 'antigravity',
+        extensionName: 'antigravity',
+        locale: 'zh-cn',
+      },
+    },
+    {
+      extraHeaders: {
+        'X-Codeium-Csrf-Token': String(server?.csrfToken || ''),
+      },
+      timeoutMs,
+    },
+  );
+}
+
+export async function getCascadeTrajectory(server, cascadeId, { timeoutMs = 8000 } = {}) {
+  return postLocalRpc(
+    server,
+    '/exa.language_server_pb.LanguageServerService/GetCascadeTrajectory',
+    {
+      metadata: {
+        ideName: 'antigravity',
+        extensionName: 'antigravity',
+        locale: 'zh-cn',
+      },
+      cascadeId,
+    },
+    {
+      extraHeaders: {
+        'X-Codeium-Csrf-Token': String(server?.csrfToken || ''),
+      },
+      timeoutMs,
+    },
+  );
+}
+
+const SHADOW_MODEL_RE =
+  /^(?:MODEL_PLACEHOLDER_M50|M50)$|flash[-_]?lite|\bsonar\b|summariz|checkpoint|classifier|router/i;
+const MODEL_TIER_ALIASES = new Set(['flash_lite', 'flash', 'pro']);
+
+/**
+ * Returns true for internal shadow/summarizer/checkpoint/safety-monitor models
+ * that should not overwrite the user's active primary conversation model.
+ */
+export function isShadowModel(model) {
+  const s = String(model || '').trim();
+  if (!s) return false;
+  return SHADOW_MODEL_RE.test(s);
+}
+
+function normalizeLookupKey(text) {
+  return String(text || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Best-effort offline conversion from a UI display label (e.g. "Gemini 4 Neon (XHigh)" or
+ * "Claude Opus 5.5 (High)") to a canonical hyphenated modelId when LS model catalog is unavailable.
+ */
+export function deriveModelIdFromLabel(label) {
+  const raw = String(label || '').trim();
+  if (!raw) return '';
+  if (!/[\s()]/.test(raw)) return raw;
+
+  const orchMatch = raw.match(/^orchestrator\s*\(([^)]+)\)$/i);
+  if (orchMatch) {
+    const target = orchMatch[1].trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (target === 'carbon') return 'gemini-pro-orchestrator';
+    if (target) return `gemini-pro-orchestrator-${target}`;
+  }
+
+  let normalized = raw
+    .replace(/\(([^)]+)\)/g, ' $1 ')
+    .replace(/extra\s+high/gi, 'xhigh')
+    .trim()
+    .toLowerCase();
+
+  if (/^claude\b/.test(normalized)) {
+    normalized = normalized.replace(/(\d)\.(\d)/g, '$1-$2');
+  }
+
+  return normalized
+    .replace(/[^a-z0-9.]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-');
+}
+
+/**
+ * Build a bidirectional lookup catalog from LanguageServerService/GetCascadeModelConfigData.
+ */
+export function buildModelCatalog(modelConfigData) {
+  const entries = [];
+  const byModelId = new Map();
+  const byEnum = new Map();
+  const byLabel = new Map();
+  const byNormLabel = new Map();
+  const groupedModels = new Map();
+
+  const configs = Array.isArray(modelConfigData?.clientModelConfigs)
+    ? modelConfigData.clientModelConfigs
+    : [];
+
+  for (const cfg of configs) {
+    if (!cfg || typeof cfg !== 'object') continue;
+    const modelId = String(cfg.modelId || '').trim();
+    const modelEnum = String(cfg.modelOrAlias?.model || cfg.model || '').trim();
+    const displayName = String(cfg.label || cfg.displayName || '').trim();
+    if (!modelId && !modelEnum && !displayName) continue;
+
+    const entry = { modelId, modelEnum, displayName };
+    entries.push(entry);
+    if (modelId && !byModelId.has(modelId.toLowerCase())) {
+      byModelId.set(modelId.toLowerCase(), entry);
+    }
+    if (modelEnum && !byEnum.has(modelEnum.toLowerCase())) {
+      byEnum.set(modelEnum.toLowerCase(), entry);
+    }
+    if (displayName) {
+      const lower = displayName.toLowerCase();
+      if (!byLabel.has(lower)) byLabel.set(lower, entry);
+      const norm = normalizeLookupKey(displayName);
+      if (norm && !byNormLabel.has(norm)) byNormLabel.set(norm, entry);
+    }
+  }
+
+  const rawGrouped = modelConfigData?.groupedModels;
+  if (rawGrouped && typeof rawGrouped === 'object') {
+    for (const [familyId, info] of Object.entries(rawGrouped)) {
+      if (!familyId || !info || typeof info !== 'object') continue;
+      const suffixes = Array.isArray(info.supportedThinkingLevels)
+        ? info.supportedThinkingLevels
+            .map((lvl) => String(lvl?.thinkingSuffix || '').trim().toLowerCase())
+            .filter(Boolean)
+        : [];
+      groupedModels.set(familyId.toLowerCase(), {
+        familyId,
+        displayName: String(info.displayName || '').trim(),
+        defaultThinkingSuffix: String(info.defaultThinkingSuffix || '').trim().toLowerCase(),
+        supportedSuffixes: suffixes,
+      });
+    }
+  }
+
+  return {
+    size: entries.length,
+    entries,
+    byModelId,
+    byEnum,
+    byLabel,
+    byNormLabel,
+    groupedModels,
+    defaultOverrideEnum: String(modelConfigData?.defaultOverrideModelConfig?.modelOrAlias?.model || '').trim(),
+  };
+}
+
+/**
+ * Resolve any model string (modelId, MODEL_* enum, display label, or bare responseModel family)
+ * against an optional live LS model catalog into canonical identifiers and CreateConversation candidates.
+ */
+export function resolveModelSpec(rawModel, catalog = null) {
+  const raw = String(rawModel || '').trim();
+  if (!raw || /^(?:none|\(none\)|null|undefined)$/i.test(raw)) {
+    return {
+      raw: '',
+      modelId: '',
+      modelEnum: '',
+      displayName: '',
+      candidates: [],
+      matchedCatalog: false,
+    };
+  }
+
+  const lower = raw.toLowerCase();
+  const isEnum = /^MODEL_[A-Z0-9_]+$/i.test(raw);
+  const looksLikeDisplayLabel = /[\s()]/.test(raw);
+
+  if (catalog && catalog.size > 0) {
+    let hit =
+      catalog.byModelId.get(lower) ||
+      catalog.byEnum.get(lower) ||
+      catalog.byLabel.get(lower) ||
+      catalog.byNormLabel.get(normalizeLookupKey(raw)) ||
+      null;
+
+    // Handle bare responseModel family names (e.g. "gemini-4-carbon" -> "gemini-4-carbon-medium")
+    if (!hit && catalog.groupedModels && catalog.groupedModels.has(lower)) {
+      const grp = catalog.groupedModels.get(lower);
+      const suffixOrder = [
+        grp.defaultThinkingSuffix,
+        'high',
+        'medium',
+        'low',
+        ...(grp.supportedSuffixes || []),
+      ].filter(Boolean);
+      for (const suffix of suffixOrder) {
+        const candidateId = `${grp.familyId}-${suffix}`.toLowerCase();
+        const found = catalog.byModelId.get(candidateId);
+        if (found) {
+          hit = found;
+          break;
+        }
+      }
+    }
+
+    // Also try offline derived ID lookup in catalog (handles slight label spacing/case drift)
+    if (!hit && looksLikeDisplayLabel) {
+      const derived = deriveModelIdFromLabel(raw);
+      if (derived) {
+        hit = catalog.byModelId.get(derived.toLowerCase()) || null;
+      }
+    }
+
+    if (hit) {
+      const candidates = [];
+      const pushCand = (val) => {
+        const v = String(val || '').trim();
+        if (v && !candidates.includes(v)) candidates.push(v);
+      };
+      pushCand(hit.modelId);
+      pushCand(hit.modelEnum);
+      if (!looksLikeDisplayLabel) pushCand(raw);
+      return {
+        raw,
+        modelId: hit.modelId || (!looksLikeDisplayLabel && !isEnum ? raw : ''),
+        modelEnum: hit.modelEnum || (isEnum ? raw : ''),
+        displayName: hit.displayName || (looksLikeDisplayLabel ? raw : ''),
+        candidates,
+        matchedCatalog: true,
+      };
+    }
+  }
+
+  // No catalog match: handle display labels, MODEL_* enums, tier aliases, or raw API IDs safely
+  if (MODEL_TIER_ALIASES.has(lower)) {
+    return {
+      raw,
+      modelId: lower,
+      modelEnum: '',
+      displayName: '',
+      candidates: [lower],
+      matchedCatalog: false,
+    };
+  }
+
+  if (isEnum) {
+    return {
+      raw,
+      modelId: '',
+      modelEnum: raw,
+      displayName: '',
+      candidates: [raw],
+      matchedCatalog: false,
+    };
+  }
+
+  if (looksLikeDisplayLabel) {
+    const derived = deriveModelIdFromLabel(raw);
+    return {
+      raw,
+      modelId: derived,
+      modelEnum: '',
+      displayName: raw,
+      candidates: derived ? [derived] : [raw],
+      matchedCatalog: false,
+    };
+  }
+
+  return {
+    raw,
+    modelId: raw,
+    modelEnum: '',
+    displayName: '',
+    candidates: [raw],
+    matchedCatalog: false,
+  };
+}
+
+/**
+ * Merge one or more model hints (modelId, enum, display label) into a deduplicated ordered list
+ * of accepted CreateConversation / agentapi model identifiers.
+ */
+export function buildModelCandidates(inputs, catalog = null) {
+  const list = Array.isArray(inputs) ? inputs : [inputs];
+  const candidates = [];
+  let primarySpec = null;
+
+  for (const item of list) {
+    const spec = resolveModelSpec(item, catalog);
+    if (!spec.raw) continue;
+    if (!primarySpec || (!primarySpec.matchedCatalog && spec.matchedCatalog)) {
+      primarySpec = spec;
+    }
+    for (const c of spec.candidates) {
+      if (c && !candidates.includes(c)) candidates.push(c);
+    }
+  }
+
+  return {
+    candidates,
+    primarySpec: primarySpec || resolveModelSpec('', catalog),
+  };
+}
+
+function extractPinnedStaticModel(trajResp) {
+  const sc = trajResp?.trajectory?.metadata?.staticConfig;
+  if (!sc || typeof sc !== 'object') return '';
+  return String(
+    sc?.builtinAgent?.model ||
+      sc?.cascadeConfig?.plannerConfig?.planModel ||
+      sc?.cascadeConfig?.plannerConfig?.modelName ||
+      '',
+  ).trim();
+}
+
+function modelsEquivalent(a, b, catalog = null) {
+  const sa = resolveModelSpec(a, catalog);
+  const sb = resolveModelSpec(b, catalog);
+  if (!sa.raw || !sb.raw) return false;
+  if (sa.raw.toLowerCase() === sb.raw.toLowerCase()) return true;
+  if (sa.modelId && sb.modelId && sa.modelId.toLowerCase() === sb.modelId.toLowerCase()) return true;
+  if (sa.modelEnum && sb.modelEnum && sa.modelEnum.toLowerCase() === sb.modelEnum.toLowerCase()) return true;
+  return false;
+}
+
 function spawnWithStdin(cmd, args, stdinText, timeoutMs = 4000, { platform = process.platform } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
@@ -539,7 +872,7 @@ function extractConversationIdFromOutput(stdout) {
 
 /**
  * Dispatch a new handoff conversation using 3-tier fallback:
- * Tier 1: ConversationService/CreateConversation (auto-retrying without model if custom model fails)
+ * Tier 1: ConversationService/CreateConversation (resolving canonical modelId/enum candidates via LS catalog before ever falling back to default)
  * Tier 2: agentapi CLI new-conversation
  * Tier 3: Clipboard copy + desktop notification
  */
@@ -548,6 +881,9 @@ export async function dispatchNewConversation({
   projectId,
   title,
   model,
+  modelCandidates,
+  modelCatalog,
+  verifyCreatedModel = true,
   promptText,
   copyToClipboard = true,
   desktopNotify = true,
@@ -557,12 +893,33 @@ export async function dispatchNewConversation({
   platform = process.platform,
 }) {
   const errors = [];
+  const rawModelHints = [
+    ...(typeof model === 'string' && model.trim() ? [model.trim()] : []),
+    ...(Array.isArray(modelCandidates) ? modelCandidates : []),
+  ];
+
+  // Dynamically load live LS model catalog when server is reachable and model hints are provided
+  let catalog = modelCatalog || null;
+  if (!catalog && server && Number(server.httpPort) > 0 && rawModelHints.length > 0) {
+    try {
+      const mcData = await getModelConfigData(server, { timeoutMs: 3000 });
+      const built = buildModelCatalog(mcData);
+      if (built.size > 0) catalog = built;
+    } catch {
+      // Optional enrichment; fallback cleanly when LS does not expose GetCascadeModelConfigData
+    }
+  }
+
+  const { candidates: candidateModels, primarySpec } = buildModelCandidates(rawModelHints, catalog);
+  const requestedModel = primarySpec.modelId || primarySpec.modelEnum || primarySpec.raw || '';
+  const requestedModelDisplayName = primarySpec.displayName || '';
 
   // Tier 1: Direct RPC CreateConversation
   if (server && Number(server.httpPort) > 0) {
+    const cleanPrompt = String(promptText || '');
     const baseBody = {
       tags: ['auto-handoff'],
-      prompt: [{ text: String(promptText || '') }],
+      ...(cleanPrompt.trim() ? { prompt: [{ text: cleanPrompt }] } : {}),
     };
     if (typeof projectId === 'string' && projectId.trim()) {
       baseBody.projectId = projectId.trim();
@@ -571,35 +928,107 @@ export async function dispatchNewConversation({
       baseBody.title = title.trim();
     }
 
-    const attemptRpc = async (includeModel) => {
-      const body = includeModel && typeof model === 'string' && model.trim()
-        ? { ...baseBody, model: model.trim() }
-        : baseBody;
+    const attemptRpc = async (candidateModel) => {
+      const body =
+        typeof candidateModel === 'string' && candidateModel.trim()
+          ? { ...baseBody, model: candidateModel.trim() }
+          : baseBody;
       return postLocalRpc(server, '/product.v1.ConversationService/CreateConversation', body, {
         timeoutMs: 12000,
       });
     };
 
     try {
-      let resp;
-      try {
-        resp = await attemptRpc(Boolean(model));
-      } catch (firstErr) {
-        if (model && Number(firstErr?.status) >= 400) {
-          resp = await attemptRpc(false);
-        } else {
-          throw firstErr;
+      let resp = null;
+      let appliedModel = '';
+      let modelFallbackUsed = false;
+      const rejectedModels = [];
+
+      if (candidateModels.length > 0) {
+        let lastClientErr = null;
+        for (const cand of candidateModels) {
+          try {
+            resp = await attemptRpc(cand);
+            appliedModel = cand;
+            lastClientErr = null;
+            break;
+          } catch (err) {
+            if (Number(err?.status) >= 400 && Number(err?.status) < 500) {
+              rejectedModels.push(`${cand} (${err.message})`);
+              lastClientErr = err;
+              continue;
+            }
+            throw err;
+          }
         }
+        if (!resp) {
+          // Only drop model if EVERY canonical candidate failed with 4xx, and flag fallback explicitly
+          resp = await attemptRpc('');
+          modelFallbackUsed = true;
+          if (lastClientErr) {
+            errors.push(`model-fallback: ${rejectedModels.join(' | ')}`);
+          }
+        }
+      } else {
+        resp = await attemptRpc('');
       }
 
       const newConversationId = String(resp?.conversation?.id || resp?.id || '');
+
+      // Best-effort post-create verification of the effective pinned model via GetCascadeTrajectory
+      let effectiveModelEnum = '';
+      let effectiveModel = appliedModel;
+      let effectiveModelDisplayName = appliedModel
+        ? resolveModelSpec(appliedModel, catalog).displayName || requestedModelDisplayName
+        : '';
+      let modelVerified = false;
+      let modelWarning = '';
+
+      if (verifyCreatedModel && newConversationId) {
+        try {
+          const trajResp = await getCascadeTrajectory(server, newConversationId, { timeoutMs: 2500 });
+          const pinnedRaw = extractPinnedStaticModel(trajResp);
+          if (pinnedRaw) {
+            const pinnedSpec = resolveModelSpec(pinnedRaw, catalog);
+            effectiveModelEnum = pinnedSpec.modelEnum || pinnedRaw;
+            effectiveModel = pinnedSpec.modelId || effectiveModelEnum;
+            effectiveModelDisplayName = pinnedSpec.displayName || effectiveModelDisplayName;
+            if (requestedModel) {
+              if (modelsEquivalent(requestedModel, pinnedRaw, catalog)) {
+                modelVerified = true;
+              } else {
+                modelFallbackUsed = true;
+              }
+            } else {
+              modelVerified = true;
+            }
+          }
+        } catch {
+          // Trajectory endpoint unavailable (e.g. mock/older LS); rely on accepted candidate
+        }
+      }
+
+      if (modelFallbackUsed && requestedModel) {
+        const effLabel = effectiveModelDisplayName || effectiveModel || '服务端默认模型';
+        modelWarning = `模型 ${requestedModelDisplayName || requestedModel} 未被服务端接受或已发生回退，当前新会话实际使用: ${effLabel}`;
+      }
+
       if (copyToClipboard) {
         await copyTextToClipboard(String(promptText || ''), execFileFn, { platform }).catch(() => {});
       }
       if (desktopNotify) {
+        const modelHint = modelWarning
+          ? `⚠ ${modelWarning}`
+          : effectiveModelDisplayName || effectiveModel
+            ? `模型: ${effectiveModelDisplayName || effectiveModel}`
+            : '';
+        const bodyParts = [
+          newConversationId ? `新会话 ID: ${newConversationId}` : '已发送交接上下文到新窗口',
+          modelHint,
+        ].filter(Boolean);
         await sendDesktopNotification(
           'Antigravity 自动续接已创建新会话',
-          newConversationId ? `新会话 ID: ${newConversationId}` : '已发送交接上下文到新窗口',
+          bodyParts.join(' · '),
           execFileFn,
           { platform },
         );
@@ -608,6 +1037,14 @@ export async function dispatchNewConversation({
         ok: true,
         tier: 'rpc',
         newConversationId,
+        requestedModel,
+        appliedModel,
+        effectiveModel,
+        effectiveModelEnum,
+        effectiveModelDisplayName,
+        modelVerified,
+        modelFallbackUsed,
+        modelWarning,
       };
     } catch (err) {
       errors.push(`rpc: ${err.message}`);
@@ -619,10 +1056,10 @@ export async function dispatchNewConversation({
   // Tier 2: agentapi CLI fallback
   const runner = execFileFn || ((cmd, args, opts) => execFileAsync(cmd, args, opts));
   const bin = resolveAgentApiBin(agentapiPath, geminiAntigravityDir, { platform });
-  const buildArgs = (includeModel) => {
+  const buildArgs = (candidateModel) => {
     const args = ['new-conversation'];
-    if (includeModel && typeof model === 'string' && model.trim()) {
-      args.push(`--model=${model.trim()}`);
+    if (typeof candidateModel === 'string' && candidateModel.trim()) {
+      args.push(`--model=${candidateModel.trim()}`);
     }
     if (typeof title === 'string' && title.trim()) {
       args.push(`--title=${title.trim()}`);
@@ -651,25 +1088,75 @@ export async function dispatchNewConversation({
   };
 
   try {
-    let result;
-    try {
-      result = await invokeAgentApi(buildArgs(Boolean(model)));
-    } catch (firstErr) {
-      if (model && !firstErr?.nonRetryable) {
-        result = await invokeAgentApi(buildArgs(false));
-      } else {
-        throw firstErr;
+    let result = null;
+    let appliedModel = '';
+    let modelFallbackUsed = false;
+
+    if (candidateModels.length > 0) {
+      for (const cand of candidateModels) {
+        try {
+          result = await invokeAgentApi(buildArgs(cand));
+          appliedModel = cand;
+          break;
+        } catch (err) {
+          if (err?.nonRetryable) throw err;
+        }
       }
+      if (!result) {
+        result = await invokeAgentApi(buildArgs(''));
+        modelFallbackUsed = true;
+      }
+    } else {
+      result = await invokeAgentApi(buildArgs(''));
     }
 
     const newConversationId = extractConversationIdFromOutput(result?.stdout);
+    const effectiveSpec = appliedModel ? resolveModelSpec(appliedModel, catalog) : null;
+    let effectiveModel = effectiveSpec ? effectiveSpec.modelId || effectiveSpec.modelEnum || appliedModel : '';
+    let effectiveModelEnum = effectiveSpec?.modelEnum || '';
+    let effectiveModelDisplayName = effectiveSpec?.displayName || '';
+    let modelVerified = false;
+
+    if (verifyCreatedModel && newConversationId && server && Number(server.httpPort) > 0) {
+      try {
+        const trajResp = await getCascadeTrajectory(server, newConversationId, { timeoutMs: 2500 });
+        const pinnedRaw = extractPinnedStaticModel(trajResp);
+        if (pinnedRaw) {
+          const pinnedSpec = resolveModelSpec(pinnedRaw, catalog);
+          effectiveModelEnum = pinnedSpec.modelEnum || pinnedRaw;
+          effectiveModel = pinnedSpec.modelId || effectiveModelEnum;
+          effectiveModelDisplayName = pinnedSpec.displayName || effectiveModelDisplayName;
+          if (requestedModel) {
+            if (modelsEquivalent(requestedModel, pinnedRaw, catalog)) {
+              modelVerified = true;
+            } else {
+              modelFallbackUsed = true;
+            }
+          } else {
+            modelVerified = true;
+          }
+        }
+      } catch {
+        // Optional post-create verification
+      }
+    }
+
+    const modelWarning =
+      modelFallbackUsed && requestedModel
+        ? `agentapi 未接受模型 ${requestedModelDisplayName || requestedModel}，已回退至默认模型`
+        : '';
+
     if (copyToClipboard) {
       await copyTextToClipboard(String(promptText || ''), execFileFn, { platform }).catch(() => {});
     }
     if (desktopNotify) {
+      const bodyParts = [
+        newConversationId ? `新会话 ID: ${newConversationId}` : '已通过 agentapi 创建新会话',
+        modelWarning ? `⚠ ${modelWarning}` : effectiveModelDisplayName || effectiveModel ? `模型: ${effectiveModelDisplayName || effectiveModel}` : '',
+      ].filter(Boolean);
       await sendDesktopNotification(
         'Antigravity 自动续接 (agentapi)',
-        newConversationId ? `新会话 ID: ${newConversationId}` : '已通过 agentapi 创建新会话',
+        bodyParts.join(' · '),
         execFileFn,
         { platform },
       );
@@ -678,6 +1165,14 @@ export async function dispatchNewConversation({
       ok: true,
       tier: 'agentapi',
       newConversationId,
+      requestedModel,
+      appliedModel,
+      effectiveModel,
+      effectiveModelEnum,
+      effectiveModelDisplayName,
+      modelVerified,
+      modelFallbackUsed,
+      modelWarning,
     };
   } catch (err) {
     errors.push(`agentapi: ${err.message}`);
@@ -706,6 +1201,14 @@ export async function dispatchNewConversation({
     ok: clipOk || notifyOk,
     tier: 'clipboard',
     newConversationId: '',
+    requestedModel,
+    appliedModel: '',
+    effectiveModel: '',
+    effectiveModelEnum: '',
+    effectiveModelDisplayName: '',
+    modelVerified: false,
+    modelFallbackUsed: false,
+    modelWarning: '',
     error: errors.join('; '),
   };
 }

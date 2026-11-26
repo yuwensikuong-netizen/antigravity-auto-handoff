@@ -28,7 +28,12 @@ import {
   dispatchNewConversation,
   getTrajectorySummaries,
 } from '../core/ls-client.mjs';
-import { createHandoffStateMachine } from '../core/state-machine.mjs';
+import { PS_LNK_HELPER_BLOCK } from '../core/win-shortcut.mjs';
+import {
+  createHandoffStateMachine,
+  formatHandoffTitle,
+  parseHandoffTitle,
+} from '../core/state-machine.mjs';
 import {
   isLoopbackHostname,
   probeCdpTargets,
@@ -236,7 +241,7 @@ function inspectWindowsShortcutsViaPowerShell({ env = process.env, spawnSyncFn =
   const psScript = [
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8;',
     '$ErrorActionPreference = "SilentlyContinue";',
-    '$sh = New-Object -ComObject WScript.Shell;',
+    PS_LNK_HELPER_BLOCK,
     '$desktopDirs = @(',
     '  [Environment]::GetFolderPath("Desktop"),',
     '  [Environment]::GetFolderPath("CommonDesktopDirectory")',
@@ -280,9 +285,9 @@ function inspectWindowsShortcutsViaPowerShell({ env = process.env, spawnSyncFn =
     '    $seen[$lnk.FullName] = $true;',
     '    if ($lnk.Name -eq "Antigravity 自动续接助手.lnk") { continue }',
     '    try {',
-    '      $sc = $sh.CreateShortcut($lnk.FullName);',
-    '      $target = [string]$sc.TargetPath;',
-    '      $args = [string]$sc.Arguments;',
+    '      $info = [AgyHandoffWin.LnkHelper]::ReadLnk($lnk.FullName);',
+    '      $target = [string]$info[0];',
+    '      $args = [string]$info[1];',
     '      $isDirectExe = ($target -match "(?i)(^|[\\\\/])Antigravity( - Insiders)?\\.exe$");',
     '      if ($isDirectExe) {',
     '        $matched += [PSCustomObject]@{',
@@ -953,7 +958,7 @@ export async function startAutoHandoffDaemon({
   ) {
     if (!cid) return { ok: false, error: 'missing_conversation_id' };
     const server = await resolvePrimaryServer();
-    const snapshot = await tracker.getSessionSnapshot(cid, server);
+    const snapshot = await tracker.getSessionSnapshot(cid, server, { includeTrajectoryModel: true });
     const config = readCfg();
     const lock = stateMachine.acquireExecutionLock(cid, { forceManual: manual });
     if (!lock.ok) {
@@ -961,11 +966,33 @@ export async function startAutoHandoffDaemon({
     }
 
     try {
+      const nextHandoffNumber =
+        typeof stateMachine.computeNextHandoffNumber === 'function'
+          ? stateMachine.computeNextHandoffNumber(cid, snapshot.title || '')
+          : (() => {
+              const parentLin =
+                typeof stateMachine.getLineage === 'function' ? stateMachine.getLineage(cid) : null;
+              const { titleNumber } = parseHandoffTitle(snapshot.title || '');
+              return (
+                Math.max(
+                  Number(parentLin?.handoffNumber || 0),
+                  Number(parentLin?.chainDepth || 0),
+                  titleNumber,
+                ) + 1
+              );
+            })();
+      const nextTitle = formatHandoffTitle(snapshot.title || '', nextHandoffNumber);
+      const targetModel = snapshot.model || snapshot.modelEnum || '';
+      const modelCandidates = [snapshot.model, snapshot.modelEnum, snapshot.modelDisplayName].filter(
+        (v) => typeof v === 'string' && v.trim(),
+      );
+
       const pkg = buildHandoffFn({
         conversationId: cid,
         title: snapshot.title || '自动续接会话',
         projectId: projectIdOverride || snapshot.projectId || '',
-        model: snapshot.model || '',
+        model: targetModel,
+        handoffNumber: nextHandoffNumber,
         workspacePaths: snapshot.workspacePaths || [],
         geminiAntigravityDir: agyDir,
         dataDir: resolvedDataDir,
@@ -974,8 +1001,9 @@ export async function startAutoHandoffDaemon({
       const dispatch = await dispatchNewConvFn({
         server,
         projectId: projectIdOverride || snapshot.projectId || '',
-        title: snapshot.title ? `[续接] ${snapshot.title}` : '[续接] 自动交接会话',
-        model: snapshot.model || '',
+        title: nextTitle,
+        model: targetModel,
+        modelCandidates,
         promptText: pkg.promptText,
         copyToClipboard:
           typeof copyToClipboardOverride === 'boolean' ? copyToClipboardOverride : config.copyToClipboard !== false,
@@ -985,6 +1013,17 @@ export async function startAutoHandoffDaemon({
         geminiAntigravityDir: agyDir,
       });
 
+      const requestedModel = dispatch?.requestedModel || targetModel;
+      const modelFallbackUsed = Boolean(dispatch?.modelFallbackUsed);
+      const effectiveModel = modelFallbackUsed
+        ? String(dispatch?.effectiveModel || dispatch?.appliedModel || '')
+        : String(dispatch?.effectiveModel || dispatch?.appliedModel || requestedModel || '');
+      const effectiveModelDisplayName = modelFallbackUsed
+        ? String(dispatch?.effectiveModelDisplayName || '')
+        : String(dispatch?.effectiveModelDisplayName || snapshot.modelDisplayName || '');
+      const modelWarning = String(dispatch?.modelWarning || '');
+      const modelVerified = Boolean(dispatch?.modelVerified);
+
       if (dispatch && dispatch.ok && dispatch.newConversationId) {
         stateMachine.recordHandoffSuccess({
           oldConversationId: cid,
@@ -993,6 +1032,8 @@ export async function startAutoHandoffDaemon({
           // Leave child floorTokens unset (null) so evaluate() captures the child's own initial tokens.
           floorTokens: 0,
           archivePath: pkg.archivePath || '',
+          handoffNumber: nextHandoffNumber,
+          title: nextTitle,
         });
         const effectiveSwitchBehavior =
           switchBehaviorOverride === 'navigate' || switchBehaviorOverride === 'background'
@@ -1002,13 +1043,28 @@ export async function startAutoHandoffDaemon({
         pendingNavigateMap.set(cid, {
           newConversationId: dispatch.newConversationId,
           switchBehavior: effectiveSwitchBehavior,
+          handoffNumber: nextHandoffNumber,
+          title: nextTitle,
+          requestedModel,
+          effectiveModel,
+          effectiveModelDisplayName,
+          modelFallbackUsed,
+          modelWarning,
           createdAt: Date.now(),
         });
         return {
           ok: true,
           tier: dispatch.tier,
           newConversationId: dispatch.newConversationId,
+          handoffNumber: nextHandoffNumber,
+          title: nextTitle,
           switchBehavior: effectiveSwitchBehavior,
+          requestedModel,
+          effectiveModel,
+          effectiveModelDisplayName,
+          modelVerified,
+          modelFallbackUsed,
+          modelWarning,
           archivePath: pkg.archivePath,
           summary: pkg.summary,
           snapshot,
@@ -1019,6 +1075,14 @@ export async function startAutoHandoffDaemon({
       return {
         ok: false,
         tier: dispatch ? dispatch.tier : 'clipboard',
+        handoffNumber: nextHandoffNumber,
+        title: nextTitle,
+        requestedModel,
+        effectiveModel,
+        effectiveModelDisplayName,
+        modelVerified,
+        modelFallbackUsed,
+        modelWarning,
         archivePath: pkg.archivePath,
         error: (dispatch && dispatch.error) || 'dispatch_failed',
         snapshot,
@@ -1063,6 +1127,8 @@ export async function startAutoHandoffDaemon({
           newConversationId: s.conversationId || '',
           archivePath: s.lastArchivePath || '',
           chainDepth: s.chainDepth || 1,
+          handoffNumber: s.handoffNumber || s.chainDepth || 1,
+          ...(s.title ? { title: s.title } : {}),
         }))
         .slice(-10)
         .reverse();
@@ -1148,12 +1214,12 @@ export async function startAutoHandoffDaemon({
 
     if (action === 'copyBrief') {
       if (!cid) return { ok: false, error: 'missing_conversation_id', statusCode: 400 };
-      const snapshot = await tracker.getSessionSnapshot(cid, server);
+      const snapshot = await tracker.getSessionSnapshot(cid, server, { includeTrajectoryModel: true });
       const pkg = buildHandoffFn({
         conversationId: cid,
         title: snapshot.title || '交接简报',
         projectId: projectId || snapshot.projectId || '',
-        model: snapshot.model || '',
+        model: snapshot.model || snapshot.modelEnum || '',
         workspacePaths: snapshot.workspacePaths || [],
         geminiAntigravityDir: agyDir,
         dataDir: resolvedDataDir,
@@ -1253,8 +1319,8 @@ export async function startAutoHandoffDaemon({
     const psScript = [
       '$ErrorActionPreference = "SilentlyContinue";',
       'try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {};',
+      PS_LNK_HELPER_BLOCK,
       `$backupDir = '${escPs(backupsDir)}';`,
-      '$sh = New-Object -ComObject WScript.Shell;',
       '$dirs = @(',
       '  [Environment]::GetFolderPath("Desktop"),',
       '  [Environment]::GetFolderPath("CommonDesktopDirectory"),',
@@ -1275,16 +1341,16 @@ export async function startAutoHandoffDaemon({
       '    $seen[$lnk.FullName] = $true;',
       '    if ($lnk.Name -eq "Antigravity 自动续接助手.lnk") { continue }',
       '    try {',
-      '      $sc = $sh.CreateShortcut($lnk.FullName);',
-      '      $target = [string]$sc.TargetPath;',
-      '      $args = [string]$sc.Arguments;',
+      '      $info = [AgyHandoffWin.LnkHelper]::ReadLnk($lnk.FullName);',
+      '      $target = [string]$info[0];',
+      '      $args = [string]$info[1];',
       '      $isDirectExe = ($target -match "(?i)(^|[\\\\/])Antigravity( - Insiders)?\\.exe$");',
       '      if ($isDirectExe -and -not ($args -match "(?i)(^|\\s)--remote-debugging-port(=|\\s|$)")) {',
       '        if (-not (Test-Path -LiteralPath $backupDir)) { New-Item -ItemType Directory -Path $backupDir -Force | Out-Null }',
       '        $bakName = ($lnk.Name -replace "[^a-zA-Z0-9._-]", "_") + "." + ([Math]::Abs([int64]$lnk.FullName.GetHashCode())) + ".bak";',
       '        Copy-Item -LiteralPath $lnk.FullName -Destination (Join-Path $backupDir $bakName) -Force;',
-      '        $sc.Arguments = (($args.Trim()) + " --remote-debugging-port=0").Trim();',
-      '        $sc.Save();',
+      '        $newArgs = (($args.Trim()) + " --remote-debugging-port=0").Trim();',
+      '        [AgyHandoffWin.LnkHelper]::SetArgsAndSave($lnk.FullName, $newArgs);',
       '      }',
       '    } catch {}',
       '  }',

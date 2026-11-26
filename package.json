@@ -37,6 +37,7 @@
     "README.md",
     "README.en.md",
     "LICENSE",
+    "DISCLAIMER.md",
     "CHANGELOG.md"
   ],
   "scripts": {

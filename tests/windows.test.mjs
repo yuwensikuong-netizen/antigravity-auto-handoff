@@ -27,6 +27,7 @@ import {
   dispatchNewConversation,
   resolveAgentApiBin,
 } from '../src/core/ls-client.mjs';
+import { PS_LNK_HELPER_BLOCK } from '../src/core/win-shortcut.mjs';
 import {
   buildWindowsVbsContent,
   detectNodeRuntime,
@@ -887,30 +888,19 @@ test('win32 live isolated: .lnk patching skips wscript.exe wrapper (reporting sk
 
     const escPs = (s) => s.replace(/'/g, "''");
     const setupPs = [
+      '$ErrorActionPreference = "Stop";',
       'try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {};',
-      '$sh = New-Object -ComObject WScript.Shell;',
-      `$s1 = $sh.CreateShortcut('${escPs(wscriptLnk)}');`,
-      '$s1.TargetPath = "C:\\Windows\\System32\\wscript.exe";',
-      '$s1.Arguments = \'"C:\\Users\\demo\\.gemini\\antigravity\\scratch\\launch-hidden.vbs"\';',
-      '$s1.IconLocation = "C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe,0";',
-      '$s1.Save();',
-      `$s2 = $sh.CreateShortcut('${escPs(directLnk)}');`,
-      '$s2.TargetPath = "C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe";',
-      '$s2.Arguments = "--proxy-server=http://127.0.0.1:7890";',
-      '$s2.Save();',
-      `$s3 = $sh.CreateShortcut('${escPs(insidersLnk)}');`,
-      '$s3.TargetPath = "C:\\Users\\demo\\AppData\\Local\\Programs\\Antigravity - Insiders\\Antigravity - Insiders.exe";',
-      '$s3.Arguments = "";',
-      '$s3.Save();',
-      `$s4 = $sh.CreateShortcut('${escPs(taskbarLnk)}');`,
-      '$s4.TargetPath = "C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe";',
-      '$s4.Arguments = "";',
-      '$s4.Save();',
+      PS_LNK_HELPER_BLOCK,
+      `[AgyHandoffWin.LnkHelper]::CreateLnk('${escPs(wscriptLnk)}', 'C:\\Windows\\System32\\wscript.exe', '"C:\\Users\\demo\\.gemini\\antigravity\\scratch\\launch-hidden.vbs"', '', '', 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', 0);`,
+      `[AgyHandoffWin.LnkHelper]::CreateLnk('${escPs(directLnk)}', 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', '--proxy-server=http://127.0.0.1:7890', '', '', '', 0);`,
+      `[AgyHandoffWin.LnkHelper]::CreateLnk('${escPs(insidersLnk)}', 'C:\\Users\\demo\\AppData\\Local\\Programs\\Antigravity - Insiders\\Antigravity - Insiders.exe', '', '', '', '', 0);`,
+      `[AgyHandoffWin.LnkHelper]::CreateLnk('${escPs(taskbarLnk)}', 'C:\\Users\\demo\\AppData\\Local\\Programs\\antigravity\\Antigravity.exe', '', '', '', '', 0);`,
     ].join('\n');
     const setupPsEncoded = Buffer.from(setupPs, 'utf16le').toString('base64');
     const mkRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', setupPsEncoded], {
       encoding: 'utf8',
       windowsHide: true,
+      timeout: 15000,
     });
     assert.equal(mkRes.status, 0, mkRes.stderr);
 
@@ -933,13 +923,14 @@ test('win32 live isolated: .lnk patching skips wscript.exe wrapper (reporting sk
 
     // Read back all 4 shortcuts to verify exact arguments
     const readPs = [
+      '$ErrorActionPreference = "Stop";',
       'try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {};',
-      '$sh = New-Object -ComObject WScript.Shell;',
+      PS_LNK_HELPER_BLOCK,
       `$r = @{`,
-      `  wscript = $sh.CreateShortcut('${escPs(wscriptLnk)}').Arguments;`,
-      `  direct = $sh.CreateShortcut('${escPs(directLnk)}').Arguments;`,
-      `  insiders = $sh.CreateShortcut('${escPs(insidersLnk)}').Arguments;`,
-      `  taskbar = $sh.CreateShortcut('${escPs(taskbarLnk)}').Arguments;`,
+      `  wscript = [AgyHandoffWin.LnkHelper]::ReadLnk('${escPs(wscriptLnk)}')[1];`,
+      `  direct = [AgyHandoffWin.LnkHelper]::ReadLnk('${escPs(directLnk)}')[1];`,
+      `  insiders = [AgyHandoffWin.LnkHelper]::ReadLnk('${escPs(insidersLnk)}')[1];`,
+      `  taskbar = [AgyHandoffWin.LnkHelper]::ReadLnk('${escPs(taskbarLnk)}')[1];`,
       `};`,
       '$r | ConvertTo-Json -Compress;',
     ].join('\n');
@@ -947,6 +938,7 @@ test('win32 live isolated: .lnk patching skips wscript.exe wrapper (reporting sk
     const readRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', readPsEncoded], {
       encoding: 'utf8',
       windowsHide: true,
+      timeout: 15000,
     });
     assert.equal(readRes.status, 0, readRes.stderr);
     const argsMap = JSON.parse(readRes.stdout.trim());

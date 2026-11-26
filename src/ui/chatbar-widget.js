@@ -416,129 +416,276 @@
 
   var THEME_VARS_CSS = [
     ':host {',
-    '  --ah-bg: rgba(255, 255, 255, 0.96);',
-    '  --ah-surface: #f7f8fa;',
-    '  --ah-border: rgba(15, 23, 42, 0.12);',
-    '  --ah-ink: #111827;',
-    '  --ah-muted: #6b7280;',
+    '  --ah-bg: rgba(255, 255, 255, 0.94);',
+    '  --ah-bg-solid: #ffffff;',
+    '  --ah-surface: #f5f7fb;',
+    '  --ah-surface-elevated: #ffffff;',
+    '  --ah-border: rgba(15, 23, 42, 0.095);',
+    '  --ah-border-strong: rgba(15, 23, 42, 0.16);',
+    '  --ah-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.85);',
+    '  --ah-ink: #0f172a;',
+    '  --ah-muted: #5b6476;',
     '  --ah-accent: #2563eb;',
+    '  --ah-accent-2: #4f46e5;',
+    '  --ah-accent-soft: rgba(37, 99, 235, 0.1);',
+    '  --ah-accent-ring: rgba(37, 99, 235, 0.22);',
     '  --ah-accent-ink: #ffffff;',
     '  --ah-good: #059669;',
+    '  --ah-good-soft: rgba(5, 150, 105, 0.11);',
     '  --ah-warn: #d97706;',
+    '  --ah-warn-soft: rgba(217, 119, 6, 0.12);',
     '  --ah-danger: #dc2626;',
-    '  --ah-pill-bg: rgba(15, 23, 42, 0.045);',
-    '  --ah-pill-hover: rgba(15, 23, 42, 0.09);',
-    '  --ah-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.08);',
-    '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;',
+    '  --ah-danger-soft: rgba(220, 38, 38, 0.12);',
+    '  --ah-pill-bg: rgba(15, 23, 42, 0.04);',
+    '  --ah-pill-hover: rgba(15, 23, 42, 0.085);',
+    '  --ah-switch-off: rgba(15, 23, 42, 0.16);',
+    '  --ah-track: rgba(15, 23, 42, 0.09);',
+    '  --ah-shadow: 0 16px 40px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);',
+    '  --ah-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);',
+    '  --ah-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;',
+    '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;',
     '  font-size: 12px;',
-    '  line-height: 1.4;',
+    '  line-height: 1.45;',
     '  color: var(--ah-ink);',
+    '  -webkit-font-smoothing: antialiased;',
     '}',
     ':host([data-theme="dark"]) {',
-    '  --ah-bg: rgba(20, 24, 31, 0.96);',
-    '  --ah-surface: #1c222d;',
-    '  --ah-border: rgba(255, 255, 255, 0.14);',
-    '  --ah-ink: #f3f4f6;',
-    '  --ah-muted: #9ca3af;',
+    '  --ah-bg: rgba(17, 21, 29, 0.94);',
+    '  --ah-bg-solid: #131822;',
+    '  --ah-surface: rgba(255, 255, 255, 0.035);',
+    '  --ah-surface-elevated: rgba(255, 255, 255, 0.055);',
+    '  --ah-border: rgba(255, 255, 255, 0.1);',
+    '  --ah-border-strong: rgba(255, 255, 255, 0.18);',
+    '  --ah-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.07);',
+    '  --ah-ink: #f1f5f9;',
+    '  --ah-muted: #94a3b8;',
     '  --ah-accent: #3b82f6;',
+    '  --ah-accent-2: #6366f1;',
+    '  --ah-accent-soft: rgba(59, 130, 246, 0.16);',
+    '  --ah-accent-ring: rgba(59, 130, 246, 0.28);',
     '  --ah-accent-ink: #ffffff;',
     '  --ah-good: #34d399;',
+    '  --ah-good-soft: rgba(52, 211, 153, 0.14);',
     '  --ah-warn: #fbbf24;',
+    '  --ah-warn-soft: rgba(251, 191, 36, 0.14);',
     '  --ah-danger: #f87171;',
-    '  --ah-pill-bg: rgba(255, 255, 255, 0.07);',
-    '  --ah-pill-hover: rgba(255, 255, 255, 0.14);',
-    '  --ah-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35);',
+    '  --ah-danger-soft: rgba(248, 113, 113, 0.16);',
+    '  --ah-pill-bg: rgba(255, 255, 255, 0.06);',
+    '  --ah-pill-hover: rgba(255, 255, 255, 0.12);',
+    '  --ah-switch-off: rgba(255, 255, 255, 0.18);',
+    '  --ah-track: rgba(255, 255, 255, 0.1);',
+    '  --ah-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), 0 2px 12px rgba(0, 0, 0, 0.36);',
+    '  --ah-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);',
     '}',
     '*, *::before, *::after { box-sizing: border-box; }',
+    '.ah-switch {',
+    '  position: relative;',
+    '  display: inline-flex;',
+    '  align-items: center;',
+    '  cursor: pointer;',
+    '  user-select: none;',
+    '  flex-shrink: 0;',
+    '}',
+    '.ah-switch-input {',
+    '  position: absolute;',
+    '  opacity: 0;',
+    '  width: 0;',
+    '  height: 0;',
+    '  margin: 0;',
+    '  pointer-events: none;',
+    '}',
+    '.ah-switch-track {',
+    '  width: 36px;',
+    '  height: 20px;',
+    '  border-radius: 9999px;',
+    '  background: var(--ah-switch-off);',
+    '  border: 1px solid var(--ah-border);',
+    '  padding: 2px;',
+    '  display: inline-flex;',
+    '  align-items: center;',
+    '  transition: background 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 180ms ease, box-shadow 180ms ease;',
+    '}',
+    '.ah-switch-thumb {',
+    '  width: 14px;',
+    '  height: 14px;',
+    '  border-radius: 50%;',
+    '  background: #ffffff;',
+    '  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.32);',
+    '  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);',
+    '}',
+    '.ah-switch-input:checked + .ah-switch-track {',
+    '  background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2));',
+    '  border-color: transparent;',
+    '}',
+    '.ah-switch-input:checked + .ah-switch-track .ah-switch-thumb {',
+    '  transform: translateX(16px);',
+    '}',
+    '.ah-switch-input:focus-visible + .ah-switch-track {',
+    '  box-shadow: 0 0 0 3px var(--ah-accent-ring);',
+    '}',
+    '.ah-switch:hover .ah-switch-track {',
+    '  border-color: var(--ah-border-strong);',
+    '}',
+    'input[type="range"].ah-range {',
+    '  -webkit-appearance: none;',
+    '  appearance: none;',
+    '  width: 100%;',
+    '  height: 6px;',
+    '  border-radius: 9999px;',
+    '  background: var(--ah-track);',
+    '  outline: none;',
+    '  cursor: pointer;',
+    '  margin: 4px 0 2px;',
+    '}',
+    'input[type="range"].ah-range::-webkit-slider-thumb {',
+    '  -webkit-appearance: none;',
+    '  appearance: none;',
+    '  width: 15px;',
+    '  height: 15px;',
+    '  border-radius: 50%;',
+    '  background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2));',
+    '  border: 2px solid var(--ah-bg-solid);',
+    '  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.42);',
+    '  transition: transform 140ms ease, box-shadow 140ms ease;',
+    '}',
+    'input[type="range"].ah-range::-webkit-slider-thumb:hover {',
+    '  transform: scale(1.12);',
+    '  box-shadow: 0 0 0 4px var(--ah-accent-ring);',
+    '}',
+    'input[type="range"].ah-range::-moz-range-thumb {',
+    '  width: 15px;',
+    '  height: 15px;',
+    '  border-radius: 50%;',
+    '  background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2));',
+    '  border: 2px solid var(--ah-bg-solid);',
+    '  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.42);',
+    '}',
   ].join('\n');
 
   var PILL_CSS = [
     THEME_VARS_CSS,
-    ':host { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: 4px; vertical-align: middle; }',
+    ':host { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: 5px; vertical-align: middle; }',
     '.ah-pill-btn {',
-    '  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px;',
+    '  display: inline-flex; align-items: center; gap: 6px; height: 23px; padding: 0 9px;',
     '  max-width: 100%; overflow: hidden;',
-    '  border-radius: 9999px; border: 1px solid var(--ah-border); background: var(--ah-pill-bg);',
+    '  border-radius: 9999px; border: 1px solid var(--ah-border);',
+    '  background: var(--ah-pill-bg); box-shadow: var(--ah-inner-glow);',
+    '  backdrop-filter: blur(10px);',
     '  color: var(--ah-ink); font-family: inherit; font-size: 11px; font-weight: 500;',
     '  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;',
-    '  transition: background 140ms ease, border-color 140ms ease;',
+    '  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;',
     '}',
-    '.ah-pill-btn:hover { background: var(--ah-pill-hover); }',
-    '.ah-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
-    '.ah-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--ah-good); }',
-    '.ah-dot[data-tone="warn"] { background: var(--ah-warn); }',
-    '.ah-dot[data-tone="danger"] { background: var(--ah-danger); animation: ah-pulse 1.1s ease-in-out infinite; }',
-    '.ah-dot[data-tone="muted"] { background: var(--ah-muted); }',
-    '@keyframes ah-pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }',
+    '.ah-pill-btn:hover { background: var(--ah-pill-hover); border-color: var(--ah-border-strong); transform: translateY(-0.5px); }',
+    '.ah-pill-btn:active { transform: translateY(0); }',
+    '.ah-pill-btn:focus-visible { outline: 2px solid var(--ah-accent); outline-offset: 1px; }',
+    '.ah-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }',
+    '.ah-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--ah-good); box-shadow: 0 0 0 2px var(--ah-good-soft); transition: background 180ms ease; }',
+    '.ah-dot[data-tone="warn"] { background: var(--ah-warn); box-shadow: 0 0 0 2px var(--ah-warn-soft); }',
+    '.ah-dot[data-tone="danger"] { background: var(--ah-danger); box-shadow: 0 0 0 3px var(--ah-danger-soft); animation: ah-pulse 1.1s ease-in-out infinite; }',
+    '.ah-dot[data-tone="muted"] { background: var(--ah-muted); box-shadow: none; }',
+    '@keyframes ah-pulse { 0%, 100% { opacity: 0.45; transform: scale(0.92); } 50% { opacity: 1; transform: scale(1.1); } }',
   ].join('\n');
 
   var POPOVER_CSS = [
     THEME_VARS_CSS,
-    ':host { position: fixed; z-index: 2147483646; width: 336px; max-width: calc(100vw - 24px); }',
+    ':host { position: fixed; z-index: 2147483646; width: 356px; max-width: calc(100vw - 24px); }',
     '.ah-card {',
-    '  background: var(--ah-bg); border: 1px solid var(--ah-border); border-radius: 12px;',
-    '  box-shadow: var(--ah-shadow); padding: 12px 14px; backdrop-filter: blur(12px);',
+    '  background: var(--ah-bg); border: 1px solid var(--ah-border-strong); border-radius: 14px;',
+    '  box-shadow: var(--ah-shadow), var(--ah-inner-glow); padding: 14px 15px;',
+    '  backdrop-filter: blur(20px) saturate(1.25);',
+    '  animation: ah-pop-in 150ms cubic-bezier(0.16, 1, 0.3, 1);',
     '}',
-    '.ah-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }',
-    '.ah-title-wrap { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }',
+    '@keyframes ah-pop-in { from { opacity: 0; transform: translateY(5px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }',
+    '.ah-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }',
+    '.ah-title-wrap { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; letter-spacing: -0.015em; min-width: 0; }',
+    '.ah-brand-mark {',
+    '  width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0;',
+    '  display: inline-flex; align-items: center; justify-content: center;',
+    '  background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(5, 150, 105, 0.16));',
+    '  border: 1px solid var(--ah-border); color: var(--ah-accent);',
+    '}',
     '.ah-badge {',
-    '  padding: 1px 7px; border-radius: 9999px; font-size: 10.5px; font-weight: 600;',
+    '  display: inline-flex; align-items: center; gap: 5px;',
+    '  padding: 2px 8px; border-radius: 9999px; font-size: 10.5px; font-weight: 600;',
     '  background: var(--ah-surface); border: 1px solid var(--ah-border); color: var(--ah-muted);',
+    '  white-space: nowrap;',
     '}',
-    '.ah-badge[data-tone="good"] { color: var(--ah-good); }',
-    '.ah-badge[data-tone="warn"] { color: var(--ah-warn); }',
-    '.ah-badge[data-tone="danger"] { color: var(--ah-danger); }',
+    '.ah-badge[data-tone="good"] { background: var(--ah-good-soft); border-color: transparent; color: var(--ah-good); }',
+    '.ah-badge[data-tone="warn"] { background: var(--ah-warn-soft); border-color: transparent; color: var(--ah-warn); }',
+    '.ah-badge[data-tone="danger"] { background: var(--ah-danger-soft); border-color: transparent; color: var(--ah-danger); }',
     '.ah-close {',
-    '  border: none; background: transparent; color: var(--ah-muted); cursor: pointer;',
-    '  font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 6px;',
+    '  border: 1px solid transparent; background: transparent; color: var(--ah-muted); cursor: pointer;',
+    '  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;',
+    '  font-size: 16px; line-height: 1; padding: 0; border-radius: 7px; transition: background 140ms ease, color 140ms ease;',
     '}',
     '.ah-close:hover { background: var(--ah-pill-hover); color: var(--ah-ink); }',
-    '.ah-metrics { background: var(--ah-surface); border: 1px solid var(--ah-border); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }',
-    '.ah-metric-row { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; margin-bottom: 4px; }',
-    '.ah-metric-row:last-child { margin-bottom: 0; }',
-    '.ah-muted { color: var(--ah-muted); }',
-    '.ah-bar-track { width: 100%; height: 5px; border-radius: 9999px; background: var(--ah-pill-bg); overflow: hidden; margin: 5px 0 7px; }',
-    '.ah-bar-fill { height: 100%; border-radius: 9999px; background: var(--ah-good); transition: width 200ms ease; }',
-    '.ah-ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; }',
-    '.ah-seg { display: inline-flex; border: 1px solid var(--ah-border); border-radius: 7px; overflow: hidden; }',
-    '.ah-seg button {',
-    '  border: none; background: transparent; color: var(--ah-muted); font-size: 11px;',
-    '  padding: 3px 8px; cursor: pointer; font-family: inherit;',
+    '.ah-metrics {',
+    '  background: var(--ah-surface); border: 1px solid var(--ah-border); border-radius: 10px;',
+    '  padding: 10px 11px; margin-bottom: 11px; box-shadow: var(--ah-card-shadow);',
     '}',
-    '.ah-seg button[data-active="1"] { background: var(--ah-accent); color: var(--ah-accent-ink); font-weight: 600; }',
-    '.ah-slider-row { margin-bottom: 8px; }',
-    '.ah-slider-head { display: flex; justify-content: space-between; font-size: 11.5px; margin-bottom: 2px; }',
-    'input[type="range"] { width: 100%; accent-color: var(--ah-accent); cursor: pointer; margin: 0; }',
-    '.ah-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }',
+    '.ah-metric-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; margin-bottom: 5px; font-variant-numeric: tabular-nums; }',
+    '.ah-metric-row:last-child { margin-bottom: 0; }',
+    '.ah-metric-val { font-weight: 600; color: var(--ah-ink); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }',
+    '.ah-muted { color: var(--ah-muted); }',
+    '.ah-bar-track { position: relative; width: 100%; height: 6px; border-radius: 9999px; background: var(--ah-track); overflow: hidden; margin: 6px 0 8px; }',
+    '.ah-bar-fill { height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #059669, #34d399); transition: width 240ms cubic-bezier(0.2, 0.8, 0.2, 1), background 200ms ease; }',
+    '.ah-bar-fill[data-tone="warn"] { background: linear-gradient(90deg, #d97706, #fbbf24); }',
+    '.ah-bar-fill[data-tone="danger"] { background: linear-gradient(90deg, #dc2626, #f87171); }',
+    '.ah-bar-tick { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--ah-ink); opacity: 0.28; pointer-events: none; }',
+    '.ah-ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; font-size: 12px; font-weight: 500; }',
+    '.ah-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--ah-surface); border: 1px solid var(--ah-border); border-radius: 8px; }',
+    '.ah-seg button {',
+    '  border: none; background: transparent; color: var(--ah-muted); font-size: 11px; font-weight: 500;',
+    '  padding: 4px 9px; border-radius: 6px; cursor: pointer; font-family: inherit;',
+    '  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;',
+    '}',
+    '.ah-seg button:hover { color: var(--ah-ink); }',
+    '.ah-seg button[data-active="1"] { background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2)); color: var(--ah-accent-ink); font-weight: 600; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.3); }',
+    '.ah-slider-row { margin-bottom: 9px; }',
+    '.ah-slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 500; margin-bottom: 3px; }',
+    '.ah-val-pill { padding: 1px 7px; border-radius: 9999px; font-size: 11px; font-weight: 600; font-family: var(--ah-mono); font-variant-numeric: tabular-nums; background: var(--ah-accent-soft); color: var(--ah-accent); }',
+    '.ah-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 11px; }',
     '.ah-btn {',
     '  border: 1px solid var(--ah-border); background: var(--ah-surface); color: var(--ah-ink);',
-    '  border-radius: 7px; padding: 6px 8px; font-size: 11.5px; font-weight: 500; cursor: pointer;',
+    '  border-radius: 8px; padding: 7px 9px; font-size: 11.5px; font-weight: 500; cursor: pointer;',
     '  font-family: inherit; text-align: center;',
+    '  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;',
     '}',
-    '.ah-btn:hover { background: var(--ah-pill-hover); }',
-    '.ah-btn.is-primary { background: var(--ah-accent); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; }',
-    '.ah-btn.is-primary:hover { opacity: 0.92; }',
-    '.ah-btn:disabled { opacity: 0.55; cursor: not-allowed; }',
-    '.ah-toast { margin-top: 8px; font-size: 11px; color: var(--ah-good); min-height: 15px; word-break: break-word; }',
+    '.ah-btn:hover { background: var(--ah-pill-hover); border-color: var(--ah-border-strong); transform: translateY(-0.5px); }',
+    '.ah-btn:active { transform: translateY(0); }',
+    '.ah-btn.is-primary { background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2)); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28); }',
+    '.ah-btn.is-primary:hover { filter: brightness(1.06); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.36); }',
+    '.ah-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }',
+    '.ah-toast { margin-top: 8px; font-size: 11px; font-weight: 500; color: var(--ah-good); min-height: 15px; word-break: break-word; }',
   ].join('\n');
 
   var BANNER_CSS = [
     THEME_VARS_CSS,
-    ':host { display: block; width: 100%; margin-bottom: 6px; z-index: 2147483645; }',
+    ':host { display: block; width: 100%; margin-bottom: 7px; z-index: 2147483645; }',
     '.ah-banner {',
+    '  position: relative; overflow: hidden;',
     '  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;',
-    '  padding: 7px 10px; border-radius: 9px; border: 1px solid var(--ah-warn);',
-    '  background: var(--ah-bg); box-shadow: var(--ah-shadow); font-size: 12px;',
+    '  padding: 8px 12px 8px 15px; border-radius: 11px;',
+    '  border: 1px solid rgba(217, 119, 6, 0.45);',
+    '  background: var(--ah-bg); backdrop-filter: blur(16px);',
+    '  box-shadow: var(--ah-shadow), var(--ah-inner-glow); font-size: 12px;',
     '}',
-    '.ah-banner[data-tone="danger"] { border-color: var(--ah-danger); }',
-    '.ah-banner-msg { display: flex; align-items: center; gap: 6px; font-weight: 500; }',
+    '.ah-banner::before {',
+    '  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px;',
+    '  background: linear-gradient(180deg, var(--ah-warn), #f59e0b);',
+    '}',
+    '.ah-banner[data-tone="danger"] { border-color: rgba(220, 38, 38, 0.55); }',
+    '.ah-banner[data-tone="danger"]::before { background: linear-gradient(180deg, var(--ah-danger), #fb7185); }',
+    '.ah-banner-msg { display: flex; align-items: center; gap: 6px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }',
     '.ah-banner-btns { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }',
     '.ah-b-btn {',
     '  border: 1px solid var(--ah-border); background: var(--ah-surface); color: var(--ah-ink);',
-    '  border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 500; cursor: pointer; font-family: inherit;',
+    '  border-radius: 7px; padding: 4px 10px; font-size: 11.5px; font-weight: 500; cursor: pointer; font-family: inherit;',
+    '  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;',
     '}',
-    '.ah-b-btn:hover { background: var(--ah-pill-hover); }',
-    '.ah-b-btn.is-primary { background: var(--ah-accent); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; }',
+    '.ah-b-btn:hover { background: var(--ah-pill-hover); border-color: var(--ah-border-strong); transform: translateY(-0.5px); }',
+    '.ah-b-btn.is-primary { background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2)); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28); }',
+    '.ah-b-btn.is-primary:hover { filter: brightness(1.06); }',
   ].join('\n');
 
   var SETTINGS_LIGHT_CSS = [
@@ -568,7 +715,7 @@
     '  justify-content: space-between;',
     '  gap: 8px;',
     '  width: 100%;',
-    '  padding: 4px 8px;',
+    '  padding: 5px 8px;',
     '  border: none;',
     '  border-radius: 8px;',
     '  font-size: 14px;',
@@ -578,6 +725,7 @@
     '  color: inherit;',
     '  font-family: inherit;',
     '  text-align: left;',
+    '  transition: background-color 140ms ease;',
     '}',
     '#ag-handoff-settings-nav-btn:hover {',
     '  background-color: rgba(0, 0, 0, 0.05);',
@@ -616,13 +764,13 @@
     '  width: 16px;',
     '  height: 16px;',
     '  flex-shrink: 0;',
-    '  opacity: 0.85;',
+    '  opacity: 0.88;',
     '}',
     '#ag-handoff-settings-nav-btn .ag-handoff-nav-tag {',
-    '  font-size: 11px;',
+    '  font-size: 10.5px;',
     '  line-height: 16px;',
-    '  opacity: 0.6;',
-    '  font-weight: 400;',
+    '  opacity: 0.65;',
+    '  font-weight: 500;',
     '  flex-shrink: 0;',
     '}',
     '[data-ag-handoff-settings-open="1"] [data-ag-handoff-right-pane="1"] > :not(#ag-auto-handoff-settings-pane):not(button):not([data-testid*="close"]) {',
@@ -642,59 +790,175 @@
   var SETTINGS_PANE_CSS = [
     THEME_VARS_CSS,
     ':host { display: block; width: 100%; height: 100%; overflow-y: auto; font-size: 13px; }',
-    '.ah-sp-wrap { max-width: 680px; padding: 28px 36px 40px 36px; }',
-    '.ah-sp-hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }',
-    '.ah-sp-title-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
-    '.ah-sp-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--ah-ink); }',
-    '.ah-sp-ver { padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: var(--ah-surface); border: 1px solid var(--ah-border); color: var(--ah-muted); }',
-    '.ah-sp-save-state { font-size: 12px; font-weight: 500; color: var(--ah-good); }',
-    '.ah-sp-save-state[data-tone="warn"] { color: var(--ah-warn); }',
-    '.ah-sp-save-state[data-tone="danger"] { color: var(--ah-danger); }',
+    '.ah-sp-wrap { max-width: 720px; padding: 26px 34px 44px 34px; }',
+    '.ah-sp-hdr {',
+    '  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;',
+    '  margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--ah-border);',
+    '}',
+    '.ah-sp-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }',
+    '.ah-sp-brand {',
+    '  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;',
+    '  display: inline-flex; align-items: center; justify-content: center;',
+    '  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(5, 150, 105, 0.14));',
+    '  border: 1px solid var(--ah-border-strong); color: var(--ah-accent);',
+    '  box-shadow: var(--ah-card-shadow);',
+    '}',
+    '.ah-sp-title-stack { display: flex; flex-direction: column; gap: 2px; }',
+    '.ah-sp-title-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
+    '.ah-sp-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--ah-ink); }',
+    '.ah-sp-sub { font-size: 11.5px; color: var(--ah-muted); }',
+    '.ah-sp-ver {',
+    '  padding: 2px 8px; border-radius: 9999px; font-size: 10.5px; font-weight: 600;',
+    '  font-family: var(--ah-mono); background: var(--ah-surface);',
+    '  border: 1px solid var(--ah-border); color: var(--ah-muted);',
+    '}',
+    '.ah-sp-save-state {',
+    '  display: inline-flex; align-items: center; gap: 5px;',
+    '  padding: 2px 9px; border-radius: 9999px; font-size: 11px; font-weight: 600;',
+    '  background: var(--ah-good-soft); color: var(--ah-good); transition: background 180ms ease, color 180ms ease;',
+    '}',
+    '.ah-sp-save-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }',
+    '.ah-sp-save-state[data-tone="warn"] { background: var(--ah-warn-soft); color: var(--ah-warn); }',
+    '.ah-sp-save-state[data-tone="danger"] { background: var(--ah-danger-soft); color: var(--ah-danger); }',
     '.ah-sp-hdr-actions { display: inline-flex; align-items: center; gap: 8px; }',
-    '.ah-sp-card { background: var(--ah-surface); border: 1px solid var(--ah-border); border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }',
-    ':host([data-theme="dark"]) .ah-sp-card { background: rgba(255, 255, 255, 0.03); }',
-    '.ah-sp-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }',
-    '.ah-sp-card-title { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--ah-ink); }',
+    '.ah-sp-card {',
+    '  background: var(--ah-surface); border: 1px solid var(--ah-border); border-radius: 14px;',
+    '  padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--ah-card-shadow);',
+    '}',
+    ':host([data-theme="dark"]) .ah-sp-card { background: rgba(255, 255, 255, 0.028); }',
+    '.ah-sp-card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }',
+    '.ah-sp-card-title { margin: 0 0 12px; font-size: 14px; font-weight: 650; letter-spacing: -0.01em; color: var(--ah-ink); }',
     '.ah-sp-card-hdr .ah-sp-card-title { margin: 0; }',
-    '.ah-sp-badge { padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; background: var(--ah-pill-bg); border: 1px solid var(--ah-border); color: var(--ah-muted); }',
-    '.ah-sp-badge[data-tone="good"] { color: var(--ah-good); }',
-    '.ah-sp-badge[data-tone="warn"] { color: var(--ah-warn); }',
-    '.ah-sp-badge[data-tone="danger"] { color: var(--ah-danger); }',
-    '.ah-sp-metric-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 6px; }',
-    '.ah-sp-metric-row:last-child { margin-bottom: 0; }',
+    '.ah-sp-badge {',
+    '  display: inline-flex; align-items: center; gap: 5px;',
+    '  padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 600;',
+    '  background: var(--ah-pill-bg); border: 1px solid var(--ah-border); color: var(--ah-muted);',
+    '  white-space: nowrap;',
+    '}',
+    '.ah-sp-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }',
+    '.ah-sp-badge[data-tone="good"] { background: var(--ah-good-soft); border-color: transparent; color: var(--ah-good); }',
+    '.ah-sp-badge[data-tone="warn"] { background: var(--ah-warn-soft); border-color: transparent; color: var(--ah-warn); }',
+    '.ah-sp-badge[data-tone="danger"] { background: var(--ah-danger-soft); border-color: transparent; color: var(--ah-danger); }',
+    '.ah-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 13px; }',
+    '@media (max-width: 560px) { .ah-kpi-grid { grid-template-columns: 1fr; } }',
+    '.ah-kpi-tile {',
+    '  background: var(--ah-surface-elevated); border: 1px solid var(--ah-border);',
+    '  border-radius: 11px; padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0;',
+    '}',
+    '.ah-kpi-label { font-size: 11px; font-weight: 500; color: var(--ah-muted); }',
+    '.ah-kpi-val { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--ah-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+    '.ah-kpi-val.is-mono { font-size: 13px; font-family: var(--ah-mono); font-weight: 600; line-height: 1.5; padding-top: 2px; }',
+    '.ah-kpi-sub { font-size: 11px; color: var(--ah-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
     '.ah-muted { color: var(--ah-muted); }',
-    '.ah-bar-track { width: 100%; height: 6px; border-radius: 9999px; background: var(--ah-pill-bg); overflow: hidden; margin: 6px 0 10px; }',
-    '.ah-bar-fill { height: 100%; border-radius: 9999px; background: var(--ah-good); transition: width 200ms ease; }',
-    '.ah-sp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--ah-border); font-size: 13px; }',
+    '.ah-bar-track { position: relative; width: 100%; height: 8px; border-radius: 9999px; background: var(--ah-track); overflow: hidden; margin: 4px 0 6px; }',
+    '.ah-bar-fill { height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #059669, #34d399); transition: width 260ms cubic-bezier(0.2, 0.8, 0.2, 1), background 200ms ease; }',
+    '.ah-bar-fill[data-tone="warn"] { background: linear-gradient(90deg, #d97706, #fbbf24); }',
+    '.ah-bar-fill[data-tone="danger"] { background: linear-gradient(90deg, #dc2626, #f87171); }',
+    '.ah-bar-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ah-ink); opacity: 0.3; pointer-events: none; }',
+    '.ah-bar-legend { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ah-muted); font-variant-numeric: tabular-nums; margin-bottom: 4px; }',
+    '.ah-sp-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--ah-border); font-size: 13px; }',
     '.ah-sp-row:last-child { border-bottom: none; padding-bottom: 0; }',
-    '.ah-sp-row-col { padding: 9px 0; border-bottom: 1px solid var(--ah-border); font-size: 13px; }',
+    '.ah-sp-row-col { padding: 11px 0; border-bottom: 1px solid var(--ah-border); font-size: 13px; }',
     '.ah-sp-row-col:last-child { border-bottom: none; padding-bottom: 0; }',
-    '.ah-slider-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }',
-    'input[type="range"] { width: 100%; accent-color: var(--ah-accent); cursor: pointer; margin: 0; }',
-    '.ah-sp-num { width: 72px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--ah-border); background: var(--ah-bg); color: var(--ah-ink); font-size: 12.5px; font-family: inherit; text-align: right; }',
-    '.ah-seg { display: inline-flex; border: 1px solid var(--ah-border); border-radius: 8px; overflow: hidden; }',
-    '.ah-seg button { border: none; background: transparent; color: var(--ah-muted); font-size: 12px; padding: 5px 10px; cursor: pointer; font-family: inherit; }',
-    '.ah-seg button[data-active="1"] { background: var(--ah-accent); color: var(--ah-accent-ink); font-weight: 600; }',
-    '.ah-sp-btn { border: 1px solid var(--ah-border); background: var(--ah-bg); color: var(--ah-ink); border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }',
-    '.ah-sp-btn:hover { background: var(--ah-pill-hover); }',
-    '.ah-sp-btn.is-primary { background: var(--ah-accent); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; }',
-    '.ah-sp-btn.is-primary:hover { opacity: 0.92; }',
+    '.ah-sp-row-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }',
+    '.ah-sp-row-label { font-size: 13px; font-weight: 550; color: var(--ah-ink); }',
+    '.ah-sp-row-desc { font-size: 11.5px; color: var(--ah-muted); line-height: 1.4; }',
+    '.ah-slider-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 5px; }',
+    '.ah-val-pill { padding: 2px 9px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; font-family: var(--ah-mono); font-variant-numeric: tabular-nums; background: var(--ah-accent-soft); color: var(--ah-accent); flex-shrink: 0; }',
+    '.ah-sp-num { width: 76px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--ah-border-strong); background: var(--ah-bg-solid); color: var(--ah-ink); font-size: 12.5px; font-family: var(--ah-mono); font-variant-numeric: tabular-nums; text-align: right; outline: none; transition: border-color 140ms ease, box-shadow 140ms ease; }',
+    '.ah-sp-num:focus { border-color: var(--ah-accent); box-shadow: 0 0 0 3px var(--ah-accent-ring); }',
+    '.ah-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--ah-bg-solid); border: 1px solid var(--ah-border); border-radius: 9px; flex-shrink: 0; }',
+    '.ah-seg button { border: none; background: transparent; color: var(--ah-muted); font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 7px; cursor: pointer; font-family: inherit; transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease; }',
+    '.ah-seg button:hover { color: var(--ah-ink); }',
+    '.ah-seg button[data-active="1"] { background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2)); color: var(--ah-accent-ink); font-weight: 600; box-shadow: 0 1px 4px rgba(37, 99, 235, 0.3); }',
+    '.ah-sp-btn { border: 1px solid var(--ah-border); background: var(--ah-surface-elevated); color: var(--ah-ink); border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 550; cursor: pointer; font-family: inherit; transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease; }',
+    '.ah-sp-btn:hover { background: var(--ah-pill-hover); border-color: var(--ah-border-strong); transform: translateY(-0.5px); }',
+    '.ah-sp-btn:active { transform: translateY(0); }',
+    '.ah-sp-btn.is-primary { background: linear-gradient(135deg, var(--ah-accent), var(--ah-accent-2)); border-color: transparent; color: var(--ah-accent-ink); font-weight: 600; box-shadow: 0 2px 10px rgba(37, 99, 235, 0.28); }',
+    '.ah-sp-btn.is-primary:hover { filter: brightness(1.06); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.36); }',
     '.ah-sp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }',
-    '.ah-doc-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--ah-border); }',
+    '.ah-doc-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ah-border); }',
     '.ah-doc-row:last-child { border-bottom: none; padding-bottom: 0; }',
-    '.ah-doc-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1; }',
-    '.ah-doc-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--ah-good); }',
-    '.ah-doc-dot[data-ok="0"] { background: var(--ah-warn); }',
+    '.ah-doc-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }',
+    '.ah-doc-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--ah-good); box-shadow: 0 0 0 3px var(--ah-good-soft); }',
+    '.ah-doc-dot[data-ok="0"] { background: var(--ah-warn); box-shadow: 0 0 0 3px var(--ah-warn-soft); }',
     '.ah-doc-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }',
     '.ah-doc-name { font-size: 12.5px; font-weight: 600; color: var(--ah-ink); }',
     '.ah-doc-detail { font-size: 11.5px; color: var(--ah-muted); word-break: break-word; }',
-    '.ah-doc-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 9999px; flex-shrink: 0; background: rgba(5, 150, 105, 0.12); color: var(--ah-good); }',
-    '.ah-doc-badge[data-ok="0"] { background: rgba(217, 119, 6, 0.14); color: var(--ah-warn); }',
-    '.ah-hist-item { padding: 8px 0; border-bottom: 1px solid var(--ah-border); font-size: 12px; }',
+    '.ah-doc-badge { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 9999px; flex-shrink: 0; background: var(--ah-good-soft); color: var(--ah-good); }',
+    '.ah-doc-badge[data-ok="0"] { background: var(--ah-warn-soft); color: var(--ah-warn); }',
+    '.ah-hist-item { padding: 10px 0; border-bottom: 1px solid var(--ah-border); font-size: 12px; display: flex; flex-direction: column; gap: 5px; }',
     '.ah-hist-item:last-child { border-bottom: none; padding-bottom: 0; }',
-    '.ah-hist-ids { font-weight: 600; color: var(--ah-ink); margin-bottom: 2px; }',
-    '.ah-hist-path { font-size: 11.5px; color: var(--ah-muted); word-break: break-all; }',
+    '.ah-hist-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }',
+    '.ah-hist-num { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; font-family: var(--ah-mono); font-size: 11px; font-weight: 700; background: var(--ah-good-soft); color: var(--ah-good); }',
+    '.ah-hist-chip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 7px; font-family: var(--ah-mono); font-size: 11.5px; font-weight: 600; background: var(--ah-surface-elevated); border: 1px solid var(--ah-border); color: var(--ah-ink); }',
+    '.ah-hist-depth { padding: 2px 7px; border-radius: 9999px; font-size: 10.5px; font-weight: 600; background: var(--ah-accent-soft); color: var(--ah-accent); }',
+    '.ah-hist-title { font-size: 12px; font-weight: 550; color: var(--ah-ink); word-break: break-word; }',
+    '.ah-hist-path { font-size: 11px; font-family: var(--ah-mono); color: var(--ah-muted); word-break: break-all; }',
+    '.ah-about-lead { font-size: 12.5px; color: var(--ah-ink); margin: 0 0 10px; line-height: 1.55; }',
+    '.ah-credit-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }',
+    '.ah-credit-chip { padding: 2px 8px; border-radius: 6px; font-family: var(--ah-mono); font-size: 10.5px; background: var(--ah-surface-elevated); border: 1px solid var(--ah-border); color: var(--ah-muted); }',
+    '.ah-credit-chip.is-highlight { background: var(--ah-accent-soft); border-color: transparent; color: var(--ah-accent); font-weight: 600; font-family: inherit; }',
+    '.ah-disclaimer-box { padding: 10px 12px; border-radius: 10px; background: var(--ah-surface-elevated); border: 1px solid var(--ah-border); font-size: 11.5px; color: var(--ah-muted); line-height: 1.55; }',
   ].join('\n');
+
+  function buildBrandMarkSvg(doc, size) {
+    var px = String(size || 15);
+    if (typeof doc.createElementNS !== 'function') {
+      return createEl(doc, 'span', '', '↻');
+    }
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', px);
+    svg.setAttribute('height', px);
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2.1');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    var paths = [
+      'M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
+      'M3 3v5h5',
+      'M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16',
+      'M16 16h5v5',
+    ];
+    for (var i = 0; i < paths.length; i++) {
+      var p = doc.createElementNS(ns, 'path');
+      p.setAttribute('d', paths[i]);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  function createToggleSwitch(doc, ariaLabel, onChange) {
+    var wrap = createEl(doc, 'label', 'ah-switch');
+    var chk = doc.createElement('input');
+    chk.type = 'checkbox';
+    chk.className = 'ah-switch-input';
+    if (ariaLabel) chk.setAttribute('aria-label', ariaLabel);
+    var track = createEl(doc, 'span', 'ah-switch-track');
+    var thumb = createEl(doc, 'span', 'ah-switch-thumb');
+    track.appendChild(thumb);
+    chk.addEventListener('change', function () {
+      onChange(Boolean(chk.checked));
+    });
+    wrap.appendChild(chk);
+    wrap.appendChild(track);
+    return { el: wrap, chk: chk };
+  }
+
+  function resolveSnapshotModelName(snap) {
+    if (!snap || typeof snap !== 'object') return '';
+    var candidate = snap.modelDisplayName || snap.model || '';
+    return typeof candidate === 'string' ? candidate.trim() : '';
+  }
+
+  function resolvePositiveInt(value) {
+    var n = Number(value || 0);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
 
   function closestByClassOrAttr(el, className, attrName, attrValue) {
     var cur = el;
@@ -980,7 +1244,7 @@
       var rect = pillHost.getBoundingClientRect ? pillHost.getBoundingClientRect() : { top: 200, left: 200, width: 80 };
       var vw = globalScope.innerWidth || 1280;
       var vh = globalScope.innerHeight || 800;
-      var popW = 336;
+      var popW = 356;
       var left = Math.max(12, Math.min(Math.round(rect.left + rect.width / 2 - popW / 2), vw - popW - 12));
       var bottom = Math.max(12, Math.round(vh - rect.top + 8));
       popoverHost.style.left = left + 'px';
@@ -1171,8 +1435,11 @@
 
       var hdr = createEl(doc, 'div', 'ah-hdr');
       var titleWrap = createEl(doc, 'div', 'ah-title-wrap');
+      var brandMark = createEl(doc, 'span', 'ah-brand-mark');
+      brandMark.appendChild(buildBrandMarkSvg(doc, 13));
       var titleText = createEl(doc, 'span', '', '自动续接助手');
       var statusBadge = createEl(doc, 'span', 'ah-badge', '待命');
+      titleWrap.appendChild(brandMark);
       titleWrap.appendChild(titleText);
       titleWrap.appendChild(statusBadge);
       var closeBtn = createEl(doc, 'button', 'ah-close', '×');
@@ -1188,18 +1455,22 @@
       var metricsBox = createEl(doc, 'div', 'ah-metrics');
       var ctxRow = createEl(doc, 'div', 'ah-metric-row');
       ctxRow.appendChild(createEl(doc, 'span', 'ah-muted', '当前上下文'));
-      var ctxVal = createEl(doc, 'span', '', '--');
+      var ctxVal = createEl(doc, 'span', 'ah-metric-val', '--');
       ctxRow.appendChild(ctxVal);
       var track = createEl(doc, 'div', 'ah-bar-track');
       var barFill = createEl(doc, 'div', 'ah-bar-fill');
+      var warnTick = createEl(doc, 'div', 'ah-bar-tick');
+      var handoffTick = createEl(doc, 'div', 'ah-bar-tick');
       track.appendChild(barFill);
+      track.appendChild(warnTick);
+      track.appendChild(handoffTick);
       var cacheRow = createEl(doc, 'div', 'ah-metric-row');
       cacheRow.appendChild(createEl(doc, 'span', 'ah-muted', '缓存命中率'));
-      var cacheVal = createEl(doc, 'span', '', '--');
+      var cacheVal = createEl(doc, 'span', 'ah-metric-val', '--');
       cacheRow.appendChild(cacheVal);
       var chainRow = createEl(doc, 'div', 'ah-metric-row');
       chainRow.appendChild(createEl(doc, 'span', 'ah-muted', '接力状态'));
-      var chainVal = createEl(doc, 'span', '', '--');
+      var chainVal = createEl(doc, 'span', 'ah-metric-val', '--');
       chainRow.appendChild(chainVal);
       metricsBox.appendChild(ctxRow);
       metricsBox.appendChild(track);
@@ -1209,12 +1480,10 @@
 
       var enabledRow = createEl(doc, 'div', 'ah-ctrl-row');
       enabledRow.appendChild(createEl(doc, 'span', '', '启用自动续接'));
-      var enabledChk = doc.createElement('input');
-      enabledChk.type = 'checkbox';
-      enabledChk.addEventListener('change', function () {
-        savePatch({ enabled: Boolean(enabledChk.checked) });
+      var enabledSw = createToggleSwitch(doc, '启用自动续接', function (checked) {
+        savePatch({ enabled: checked });
       });
-      enabledRow.appendChild(enabledChk);
+      enabledRow.appendChild(enabledSw.el);
       card.appendChild(enabledRow);
 
       var modeRow = createEl(doc, 'div', 'ah-ctrl-row');
@@ -1234,10 +1503,11 @@
       var warnWrap = createEl(doc, 'div', 'ah-slider-row');
       var warnHead = createEl(doc, 'div', 'ah-slider-head');
       warnHead.appendChild(createEl(doc, 'span', '', '预警阈值'));
-      var warnVal = createEl(doc, 'span', '', '75%');
+      var warnVal = createEl(doc, 'span', 'ah-val-pill', '75%');
       warnHead.appendChild(warnVal);
       var warnInput = doc.createElement('input');
       warnInput.type = 'range';
+      warnInput.className = 'ah-range';
       warnInput.min = '5';
       warnInput.max = '95';
       warnInput.addEventListener('input', function () {
@@ -1253,10 +1523,11 @@
       var handoffWrap = createEl(doc, 'div', 'ah-slider-row');
       var handoffHead = createEl(doc, 'div', 'ah-slider-head');
       handoffHead.appendChild(createEl(doc, 'span', '', '交接阈值'));
-      var handoffVal = createEl(doc, 'span', '', '85%');
+      var handoffVal = createEl(doc, 'span', 'ah-val-pill', '85%');
       handoffHead.appendChild(handoffVal);
       var handoffInput = doc.createElement('input');
       handoffInput.type = 'range';
+      handoffInput.className = 'ah-range';
       handoffInput.min = '10';
       handoffInput.max = '98';
       handoffInput.addEventListener('input', function () {
@@ -1321,9 +1592,11 @@
         statusBadge: statusBadge,
         ctxVal: ctxVal,
         barFill: barFill,
+        warnTick: warnTick,
+        handoffTick: handoffTick,
         cacheVal: cacheVal,
         chainVal: chainVal,
-        enabledChk: enabledChk,
+        enabledChk: enabledSw.chk,
         modeAutoBtn: modeAutoBtn,
         modeNotifyBtn: modeNotifyBtn,
         warnVal: warnVal,
@@ -1491,19 +1764,36 @@
         popRefs.statusBadge.textContent = phaseInfo.text;
         popRefs.statusBadge.setAttribute('data-tone', phaseInfo.tone);
 
+        var popWarnPct = Math.min(98, Math.max(2, Number(cfg.warnPercent || 75)));
+        var popHandoffPct = Math.min(98, Math.max(2, Number(cfg.handoffPercent || 85)));
+        popRefs.warnTick.style.left = popWarnPct + '%';
+        popRefs.handoffTick.style.left = popHandoffPct + '%';
+
+        var popBarTone = phaseInfo.tone === 'danger' ? 'danger' : phaseInfo.tone === 'warn' ? 'warn' : 'good';
         if (snap && snap.exists) {
           popRefs.ctxVal.textContent = pct + '% (' + formatTokensShort(snap.usedTokens) + ' / ' + formatTokensShort(snap.maxTokens) + ')';
           popRefs.barFill.style.width = Math.min(100, Math.max(0, pct)) + '%';
-          popRefs.barFill.style.background = phaseInfo.tone === 'danger' ? 'var(--ah-danger)' : phaseInfo.tone === 'warn' ? 'var(--ah-warn)' : 'var(--ah-good)';
+          popRefs.barFill.setAttribute('data-tone', popBarTone);
           popRefs.cacheVal.textContent = '本轮 ' + cachePct + '% · 累计 ' + Math.round(snap.sessionCacheHitPercent || 0) + '%';
         } else {
           popRefs.ctxVal.textContent = '未检测到活动会话';
           popRefs.barFill.style.width = '0%';
-          popRefs.cacheVal.textContent = '--';
+          popRefs.barFill.setAttribute('data-tone', 'good');
+          popRefs.cacheVal.textContent = '等待首轮采样';
         }
 
         var depth = dec && typeof dec.chainDepth === 'number' ? dec.chainDepth : (lineage && lineage.chainDepth) || 0;
-        popRefs.chainVal.textContent = '第 ' + depth + ' 代 · ' + phaseInfo.text;
+        var handoffNum = resolvePositiveInt(lineage && lineage.handoffNumber);
+        var modelName = resolveSnapshotModelName(snap);
+        var relayLabel = handoffNum > 0
+          ? '续接 #' + handoffNum + ' · 第 ' + depth + ' 代'
+          : (depth > 0 ? '续接 #' + depth + ' · 第 ' + depth + ' 代' : '原会话 · 0 次续接');
+        popRefs.chainVal.textContent = modelName
+          ? relayLabel + ' · ' + modelName
+          : relayLabel + ' · ' + phaseInfo.text;
+        popRefs.chainVal.title = modelName
+          ? '当前模型：' + modelName + ' · ' + relayLabel + ' · ' + phaseInfo.text
+          : relayLabel + ' · ' + phaseInfo.text;
 
         popRefs.enabledChk.checked = cfg.enabled !== false;
         popRefs.modeAutoBtn.setAttribute('data-active', cfg.mode === 'auto' ? '1' : '0');
@@ -1590,14 +1880,18 @@
       return Boolean(el && settingsPaneShadow && settingsPaneShadow.activeElement === el);
     }
 
-    function makeSettingsSlider(labelText, minVal, maxVal, unitSuffix, onCommit) {
+    function makeSettingsSlider(labelText, descText, minVal, maxVal, unitSuffix, onCommit) {
       var row = createEl(doc, 'div', 'ah-sp-row-col');
       var head = createEl(doc, 'div', 'ah-slider-head');
-      head.appendChild(createEl(doc, 'span', '', labelText));
-      var valEl = createEl(doc, 'span', 'ah-muted', '');
+      var info = createEl(doc, 'div', 'ah-sp-row-info');
+      info.appendChild(createEl(doc, 'span', 'ah-sp-row-label', labelText));
+      if (descText) info.appendChild(createEl(doc, 'span', 'ah-sp-row-desc', descText));
+      head.appendChild(info);
+      var valEl = createEl(doc, 'span', 'ah-val-pill', '');
       head.appendChild(valEl);
       var input = doc.createElement('input');
       input.type = 'range';
+      input.className = 'ah-range';
       input.min = String(minVal);
       input.max = String(maxVal);
       input.addEventListener('input', function () {
@@ -1611,9 +1905,12 @@
       return { row: row, valEl: valEl, input: input };
     }
 
-    function makeSettingsSegRow(labelText, btnALabel, btnBLabel, onPickA, onPickB) {
+    function makeSettingsSegRow(labelText, descText, btnALabel, btnBLabel, onPickA, onPickB) {
       var row = createEl(doc, 'div', 'ah-sp-row');
-      row.appendChild(createEl(doc, 'span', '', labelText));
+      var info = createEl(doc, 'div', 'ah-sp-row-info');
+      info.appendChild(createEl(doc, 'span', 'ah-sp-row-label', labelText));
+      if (descText) info.appendChild(createEl(doc, 'span', 'ah-sp-row-desc', descText));
+      row.appendChild(info);
       var seg = createEl(doc, 'div', 'ah-seg');
       var btnA = createEl(doc, 'button', '', btnALabel);
       btnA.type = 'button';
@@ -1627,16 +1924,15 @@
       return { row: row, btnA: btnA, btnB: btnB };
     }
 
-    function makeSettingsToggleRow(labelText, onToggle) {
+    function makeSettingsToggleRow(labelText, descText, onToggle) {
       var row = createEl(doc, 'div', 'ah-sp-row');
-      row.appendChild(createEl(doc, 'span', '', labelText));
-      var chk = doc.createElement('input');
-      chk.type = 'checkbox';
-      chk.addEventListener('change', function () {
-        onToggle(Boolean(chk.checked));
-      });
-      row.appendChild(chk);
-      return { row: row, chk: chk };
+      var info = createEl(doc, 'div', 'ah-sp-row-info');
+      info.appendChild(createEl(doc, 'span', 'ah-sp-row-label', labelText));
+      if (descText) info.appendChild(createEl(doc, 'span', 'ah-sp-row-desc', descText));
+      row.appendChild(info);
+      var sw = createToggleSwitch(doc, labelText, onToggle);
+      row.appendChild(sw.el);
+      return { row: row, chk: sw.chk };
     }
 
     function ensureSettingsPane() {
@@ -1652,13 +1948,21 @@
       // Header
       var hdr = createEl(doc, 'div', 'ah-sp-hdr');
       var titleGroup = createEl(doc, 'div', 'ah-sp-title-group');
+      var brandBox = createEl(doc, 'span', 'ah-sp-brand');
+      brandBox.appendChild(buildBrandMarkSvg(doc, 18));
+      var titleStack = createEl(doc, 'div', 'ah-sp-title-stack');
+      var titleLine = createEl(doc, 'div', 'ah-sp-title-line');
       var titleEl = createEl(doc, 'h2', 'ah-sp-title', '自动续接助手');
       var verBadge = createEl(doc, 'span', 'ah-sp-ver', RELEASE_VERSION);
       var saveStateEl = createEl(doc, 'span', 'ah-sp-save-state', state.settingsSaveText);
       saveStateEl.setAttribute('data-tone', state.settingsSaveTone);
-      titleGroup.appendChild(titleEl);
-      titleGroup.appendChild(verBadge);
-      titleGroup.appendChild(saveStateEl);
+      titleLine.appendChild(titleEl);
+      titleLine.appendChild(verBadge);
+      titleLine.appendChild(saveStateEl);
+      titleStack.appendChild(titleLine);
+      titleStack.appendChild(createEl(doc, 'span', 'ah-sp-sub', '本地回环零损耗遥测 · 高保真自动交接续跑引擎'));
+      titleGroup.appendChild(brandBox);
+      titleGroup.appendChild(titleStack);
 
       var hdrActions = createEl(doc, 'div', 'ah-sp-hdr-actions');
       var btnRefreshDoc = createEl(doc, 'button', 'ah-sp-btn', '刷新体检');
@@ -1676,7 +1980,7 @@
       hdr.appendChild(hdrActions);
       wrap.appendChild(hdr);
 
-      // Card 1: Current session real-time status
+      // Card 1: Current session real-time status (3-column KPI + gradient progress bar)
       var cardStatus = createEl(doc, 'section', 'ah-sp-card');
       var cardStatusHdr = createEl(doc, 'div', 'ah-sp-card-hdr');
       cardStatusHdr.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '当前会话实时状态'));
@@ -1684,23 +1988,47 @@
       cardStatusHdr.appendChild(phaseBadge);
       cardStatus.appendChild(cardStatusHdr);
 
-      var ctxRow = createEl(doc, 'div', 'ah-sp-metric-row');
-      ctxRow.appendChild(createEl(doc, 'span', 'ah-muted', '上下文占用'));
-      var ctxVal = createEl(doc, 'span', '', '--');
-      ctxRow.appendChild(ctxVal);
+      var kpiGrid = createEl(doc, 'div', 'ah-kpi-grid');
+
+      var kpiCtx = createEl(doc, 'div', 'ah-kpi-tile');
+      kpiCtx.appendChild(createEl(doc, 'span', 'ah-kpi-label', '上下文占用'));
+      var ctxPctVal = createEl(doc, 'span', 'ah-kpi-val', '--');
+      var ctxSubVal = createEl(doc, 'span', 'ah-kpi-sub', '等待会话遥测');
+      kpiCtx.appendChild(ctxPctVal);
+      kpiCtx.appendChild(ctxSubVal);
+
+      var kpiCache = createEl(doc, 'div', 'ah-kpi-tile');
+      kpiCache.appendChild(createEl(doc, 'span', 'ah-kpi-label', 'Prefix 缓存命中'));
+      var cachePctVal = createEl(doc, 'span', 'ah-kpi-val', '--');
+      var cacheSubVal = createEl(doc, 'span', 'ah-kpi-sub', '本轮与累计命中');
+      kpiCache.appendChild(cachePctVal);
+      kpiCache.appendChild(cacheSubVal);
+
+      var kpiModel = createEl(doc, 'div', 'ah-kpi-tile');
+      kpiModel.appendChild(createEl(doc, 'span', 'ah-kpi-label', '接力与当前模型'));
+      var modelVal = createEl(doc, 'span', 'ah-kpi-val is-mono', '自动检测');
+      var chainSubVal = createEl(doc, 'span', 'ah-kpi-sub', '第 0 代 · 待命');
+      kpiModel.appendChild(modelVal);
+      kpiModel.appendChild(chainSubVal);
+
+      kpiGrid.appendChild(kpiCtx);
+      kpiGrid.appendChild(kpiCache);
+      kpiGrid.appendChild(kpiModel);
+      cardStatus.appendChild(kpiGrid);
+
       var track = createEl(doc, 'div', 'ah-bar-track');
       var barFill = createEl(doc, 'div', 'ah-bar-fill');
+      var warnTick = createEl(doc, 'div', 'ah-bar-tick');
+      var handoffTick = createEl(doc, 'div', 'ah-bar-tick');
       track.appendChild(barFill);
+      track.appendChild(warnTick);
+      track.appendChild(handoffTick);
 
-      var cacheRow = createEl(doc, 'div', 'ah-sp-metric-row');
-      cacheRow.appendChild(createEl(doc, 'span', 'ah-muted', '缓存命中率'));
-      var cacheVal = createEl(doc, 'span', '', '--');
-      cacheRow.appendChild(cacheVal);
-
-      var chainRow = createEl(doc, 'div', 'ah-sp-metric-row');
-      chainRow.appendChild(createEl(doc, 'span', 'ah-muted', '接力代际与状态'));
-      var chainVal = createEl(doc, 'span', '', '--');
-      chainRow.appendChild(chainVal);
+      var barLegend = createEl(doc, 'div', 'ah-bar-legend');
+      var barLegendLeft = createEl(doc, 'span', '', '窗口水位进度');
+      var barLegendRight = createEl(doc, 'span', '', '预警 75% · 自动交接 85%');
+      barLegend.appendChild(barLegendLeft);
+      barLegend.appendChild(barLegendRight);
 
       var statusActions = createEl(doc, 'div', 'ah-sp-actions');
       var btnTrigger = createEl(doc, 'button', 'ah-sp-btn is-primary', '立即开新窗续跑');
@@ -1716,10 +2044,8 @@
       statusActions.appendChild(btnSim);
       statusActions.appendChild(btnCopy);
 
-      cardStatus.appendChild(ctxRow);
       cardStatus.appendChild(track);
-      cardStatus.appendChild(cacheRow);
-      cardStatus.appendChild(chainRow);
+      cardStatus.appendChild(barLegend);
       cardStatus.appendChild(statusActions);
       wrap.appendChild(cardStatus);
 
@@ -1727,11 +2053,16 @@
       var cardConfig = createEl(doc, 'section', 'ah-sp-card');
       cardConfig.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '核心续接设置'));
 
-      var enabledToggle = makeSettingsToggleRow('启用自动续接', function (checked) {
-        savePatch({ enabled: checked });
-      });
+      var enabledToggle = makeSettingsToggleRow(
+        '启用自动续接',
+        '实时监测上下文水位并在达到阈值时触发保护与接力',
+        function (checked) {
+          savePatch({ enabled: checked });
+        }
+      );
       var modeSeg = makeSettingsSegRow(
         '触发模式',
+        '自动模式将在倒计时结束后创建新会话并锁定当前模型续跑',
         '自动开新窗',
         '仅倒计时提醒',
         function () { savePatch({ mode: 'auto' }); },
@@ -1739,23 +2070,42 @@
       );
       var switchSeg = makeSettingsSegRow(
         '新窗口打开方式',
+        '决定自动建窗后是直接切换过去还是在后台静默就绪',
         '自动跳进新窗口',
         '后台静默创建',
         function () { savePatch({ switchBehavior: 'navigate' }); },
         function () { savePatch({ switchBehavior: 'background' }); }
       );
-      var warnCtrl = makeSettingsSlider('提醒线 warnPercent', 5, 95, '%', function (v) {
-        savePatch({ warnPercent: v });
-      });
-      var handoffCtrl = makeSettingsSlider('自动续接线 handoffPercent', 10, 98, '%', function (v) {
-        savePatch({ handoffPercent: v });
-      });
-      var countdownCtrl = makeSettingsSlider('倒计时秒数 countdownSec', 3, 60, 's', function (v) {
-        savePatch({ countdownSec: v });
-      });
+      var warnCtrl = makeSettingsSlider(
+        '提醒线 warnPercent',
+        '达到该占用率后胶囊变黄预警，自动保持至少低于交接线 5%',
+        5,
+        95,
+        '%',
+        function (v) { savePatch({ warnPercent: v }); }
+      );
+      var handoffCtrl = makeSettingsSlider(
+        '自动续接线 handoffPercent',
+        '达到该占用率且当前回合收尾后进入交接倒计时',
+        10,
+        98,
+        '%',
+        function (v) { savePatch({ handoffPercent: v }); }
+      );
+      var countdownCtrl = makeSettingsSlider(
+        '倒计时秒数 countdownSec',
+        '交接前的可取消缓冲窗口，输入文字时自动暂停倒计时',
+        3,
+        60,
+        's',
+        function (v) { savePatch({ countdownSec: v }); }
+      );
 
       var chainRowCfg = createEl(doc, 'div', 'ah-sp-row');
-      chainRowCfg.appendChild(createEl(doc, 'span', '', '连续无人接管上限 maxChainDepth'));
+      var chainInfo = createEl(doc, 'div', 'ah-sp-row-info');
+      chainInfo.appendChild(createEl(doc, 'span', 'ah-sp-row-label', '连续无人接管上限 maxChainDepth'));
+      chainInfo.appendChild(createEl(doc, 'span', 'ah-sp-row-desc', '防无限套娃熔断护栏，用户再次输入后自动清零'));
+      chainRowCfg.appendChild(chainInfo);
       var chainInput = doc.createElement('input');
       chainInput.type = 'number';
       chainInput.className = 'ah-sp-num';
@@ -1768,12 +2118,20 @@
       });
       chainRowCfg.appendChild(chainInput);
 
-      var clipToggle = makeSettingsToggleRow('复制交接单到剪贴板', function (checked) {
-        savePatch({ copyToClipboard: checked });
-      });
-      var notifyToggle = makeSettingsToggleRow('系统桌面通知', function (checked) {
-        savePatch({ desktopNotify: checked });
-      });
+      var clipToggle = makeSettingsToggleRow(
+        '复制交接单到剪贴板',
+        '触发交接时同步将脱敏后的交接简报写入系统剪贴板兜底',
+        function (checked) {
+          savePatch({ copyToClipboard: checked });
+        }
+      );
+      var notifyToggle = makeSettingsToggleRow(
+        '系统桌面通知',
+        '完成交接或触发预警时发送本地桌面系统通知',
+        function (checked) {
+          savePatch({ desktopNotify: checked });
+        }
+      );
 
       cardConfig.appendChild(enabledToggle.row);
       cardConfig.appendChild(modeSeg.row);
@@ -1788,17 +2146,78 @@
 
       // Card 3: 7-item green health check
       var cardDoctor = createEl(doc, 'section', 'ah-sp-card');
-      cardDoctor.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '绿灯环境体检表 · 7 项'));
+      var cardDoctorHdr = createEl(doc, 'div', 'ah-sp-card-hdr');
+      cardDoctorHdr.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '绿灯环境体检表 · 7 项'));
+      var doctorSummaryBadge = createEl(doc, 'span', 'ah-sp-badge', '待检测');
+      cardDoctorHdr.appendChild(doctorSummaryBadge);
+      cardDoctor.appendChild(cardDoctorHdr);
       var doctorList = createEl(doc, 'div', 'ah-doc-list');
       cardDoctor.appendChild(doctorList);
       wrap.appendChild(cardDoctor);
 
       // Card 4: Recent handoffs
       var cardHistory = createEl(doc, 'section', 'ah-sp-card');
-      cardHistory.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '最近交接记录'));
+      var cardHistoryHdr = createEl(doc, 'div', 'ah-sp-card-hdr');
+      cardHistoryHdr.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '最近交接记录'));
+      var historyCountBadge = createEl(doc, 'span', 'ah-sp-ver', '0 条');
+      cardHistoryHdr.appendChild(historyCountBadge);
+      cardHistory.appendChild(cardHistoryHdr);
       var historyList = createEl(doc, 'div', 'ah-hist-list');
       cardHistory.appendChild(historyList);
       wrap.appendChild(cardHistory);
+
+      // Card 5: About, Acknowledgments & Disclaimer
+      var cardAbout = createEl(doc, 'section', 'ah-sp-card');
+      var cardAboutHdr = createEl(doc, 'div', 'ah-sp-card-hdr');
+      cardAboutHdr.appendChild(createEl(doc, 'h3', 'ah-sp-card-title', '关于、致谢与免责声明'));
+      cardAboutHdr.appendChild(createEl(doc, 'span', 'ah-sp-ver', 'MIT · Local Only'));
+      cardAbout.appendChild(cardAboutHdr);
+
+      cardAbout.appendChild(
+        createEl(
+          doc,
+          'p',
+          'ah-about-lead',
+          '衷心感谢 Google Gemini & Antigravity 提供的 AI 协同工程能力与原生运行时生态，以及以下启发本项目架构与交互设计的开源插件原作者与社区贡献者：'
+        )
+      );
+
+      var creditChips = createEl(doc, 'div', 'ah-credit-chips');
+      var highlightedCredits = ['Google Gemini & Antigravity', 'antigravity-codex-theme'];
+      for (var hc = 0; hc < highlightedCredits.length; hc++) {
+        creditChips.appendChild(createEl(doc, 'span', 'ah-credit-chip is-highlight', highlightedCredits[hc]));
+      }
+      var communityCredits = [
+        'chuanban-antigravity-theme-patch',
+        'Antigravity-Context-Window-Monitor',
+        'antigravity-context-viewer',
+        'antigravity-panel',
+        'agy-powertools',
+        'antigravity-context-monitor',
+        'ctx-handoff-mod',
+        'claude-auto-handoff',
+        'handoff-compact',
+        'aigent-os',
+        'claude-handoff',
+        'claude-marathon',
+        'ContextCore',
+        'catchup',
+        'showagent',
+      ];
+      for (var cc = 0; cc < communityCredits.length; cc++) {
+        creditChips.appendChild(createEl(doc, 'span', 'ah-credit-chip', communityCredits[cc]));
+      }
+      cardAbout.appendChild(creditChips);
+
+      cardAbout.appendChild(
+        createEl(
+          doc,
+          'div',
+          'ah-disclaimer-box',
+          '免责声明：本工具为社区独立开源项目，与 Google LLC 或 Antigravity 官方团队无任何隶属或背书关系。全部源码基于 MIT License 按“现状（AS-IS）”提供，不作任何明示或暗示担保；所有监控与交接均 100% 运行在本地回环（127.0.0.1），不上传任何聊天记录或凭证，请自行评估风险并在外发交接归档前复核脱敏内容。'
+        )
+      );
+      wrap.appendChild(cardAbout);
 
       settingsPaneShadow.appendChild(styleEl);
       settingsPaneShadow.appendChild(wrap);
@@ -1806,10 +2225,16 @@
       settingsRefs = {
         saveStateEl: saveStateEl,
         phaseBadge: phaseBadge,
-        ctxVal: ctxVal,
+        ctxPctVal: ctxPctVal,
+        ctxSubVal: ctxSubVal,
+        cachePctVal: cachePctVal,
+        cacheSubVal: cacheSubVal,
+        modelVal: modelVal,
+        chainSubVal: chainSubVal,
         barFill: barFill,
-        cacheVal: cacheVal,
-        chainVal: chainVal,
+        warnTick: warnTick,
+        handoffTick: handoffTick,
+        barLegendRight: barLegendRight,
         enabledChk: enabledToggle.chk,
         modeAutoBtn: modeSeg.btnA,
         modeNotifyBtn: modeSeg.btnB,
@@ -1824,7 +2249,9 @@
         chainInput: chainInput,
         clipChk: clipToggle.chk,
         notifyChk: notifyToggle.chk,
+        doctorSummaryBadge: doctorSummaryBadge,
         doctorList: doctorList,
+        historyCountBadge: historyCountBadge,
         historyList: historyList,
       };
 
@@ -1859,19 +2286,38 @@
       settingsRefs.phaseBadge.textContent = phaseInfo.text;
       settingsRefs.phaseBadge.setAttribute('data-tone', phaseInfo.tone);
 
+      var warnPct = Math.min(98, Math.max(2, Number(cfg.warnPercent || 75)));
+      var handoffPct = Math.min(98, Math.max(2, Number(cfg.handoffPercent || 85)));
+      settingsRefs.warnTick.style.left = warnPct + '%';
+      settingsRefs.handoffTick.style.left = handoffPct + '%';
+      settingsRefs.barLegendRight.textContent = '预警 ' + warnPct + '% · 自动交接 ' + handoffPct + '%';
+
+      var spBarTone = phaseInfo.tone === 'danger' ? 'danger' : phaseInfo.tone === 'warn' ? 'warn' : 'good';
       if (snap && snap.exists) {
-        settingsRefs.ctxVal.textContent = pct + '% (' + formatTokensShort(snap.usedTokens) + ' / ' + formatTokensShort(snap.maxTokens) + ')';
+        settingsRefs.ctxPctVal.textContent = pct + '%';
+        settingsRefs.ctxSubVal.textContent = formatTokensShort(snap.usedTokens) + ' / ' + formatTokensShort(snap.maxTokens) + ' tokens';
         settingsRefs.barFill.style.width = Math.min(100, Math.max(0, pct)) + '%';
-        settingsRefs.barFill.style.background = phaseInfo.tone === 'danger' ? 'var(--ah-danger)' : phaseInfo.tone === 'warn' ? 'var(--ah-warn)' : 'var(--ah-good)';
-        settingsRefs.cacheVal.textContent = '本轮 ' + cachePct + '% · 累计 ' + Math.round(snap.sessionCacheHitPercent || 0) + '%';
+        settingsRefs.barFill.setAttribute('data-tone', spBarTone);
+        settingsRefs.cachePctVal.textContent = cachePct + '%';
+        settingsRefs.cacheSubVal.textContent = '本轮命中 · 累计 ' + Math.round(snap.sessionCacheHitPercent || 0) + '%';
       } else {
-        settingsRefs.ctxVal.textContent = '未检测到活动会话';
+        settingsRefs.ctxPctVal.textContent = '--';
+        settingsRefs.ctxSubVal.textContent = '未检测到活动会话';
         settingsRefs.barFill.style.width = '0%';
-        settingsRefs.cacheVal.textContent = '--';
+        settingsRefs.barFill.setAttribute('data-tone', 'good');
+        settingsRefs.cachePctVal.textContent = '--';
+        settingsRefs.cacheSubVal.textContent = '等待首轮采样';
       }
 
       var depth = dec && typeof dec.chainDepth === 'number' ? dec.chainDepth : (lineage && lineage.chainDepth) || 0;
-      settingsRefs.chainVal.textContent = '第 ' + depth + ' 代 · ' + phaseInfo.text;
+      var handoffNum = resolvePositiveInt(lineage && lineage.handoffNumber);
+      var modelName = resolveSnapshotModelName(snap);
+      var sessionRelayLabel = handoffNum > 0
+        ? '续接 #' + handoffNum + ' · 第 ' + depth + ' 代'
+        : (depth > 0 ? '续接 #' + depth + ' · 第 ' + depth + ' 代' : '原会话 · 0 次续接');
+      settingsRefs.modelVal.textContent = modelName || (handoffNum > 0 ? '续接 #' + handoffNum : '第 ' + depth + ' 代');
+      settingsRefs.modelVal.title = modelName ? '当前检测模型：' + modelName : '模型将在首个生成步后自动识别';
+      settingsRefs.chainSubVal.textContent = sessionRelayLabel + ' · ' + phaseInfo.text;
 
       settingsRefs.enabledChk.checked = cfg.enabled !== false;
       settingsRefs.modeAutoBtn.setAttribute('data-active', cfg.mode === 'auto' ? '1' : '0');
@@ -1902,6 +2348,8 @@
       clearChildren(settingsRefs.doctorList);
       var checks = state.doctorData && state.doctorData.checks;
       if (!checks) {
+        settingsRefs.doctorSummaryBadge.textContent = state.doctorLoading ? '体检中' : '待检测';
+        settingsRefs.doctorSummaryBadge.setAttribute('data-tone', state.doctorLoading ? 'warn' : 'muted');
         settingsRefs.doctorList.appendChild(createEl(doc, 'div', 'ah-muted', state.doctorLoading ? '正在加载 7 项环境体检...' : '点击右上角“刷新体检”获取最新体检结果'));
       } else {
         var cdpSyncItem = summarizeCdpSync((checks.cdp && checks.cdp.lastSync) || (data && data.daemon && data.daemon.cdp));
@@ -1914,9 +2362,11 @@
           ['桌面启动器与 CDP/代理配置', checks.desktopEntry || {}],
           ['守护进程与桥接服务', checks.daemon || {}],
         ];
+        var passCount = 0;
         for (var i = 0; i < rows.length; i++) {
           var label = rows[i][0];
           var chk = rows[i][1] || {};
+          if (chk.ok) passCount += 1;
           var rowEl = createEl(doc, 'div', 'ah-doc-row');
           var leftEl = createEl(doc, 'div', 'ah-doc-left');
           var dotEl = createEl(doc, 'span', 'ah-doc-dot');
@@ -1932,6 +2382,8 @@
           rowEl.appendChild(badgeEl);
           settingsRefs.doctorList.appendChild(rowEl);
         }
+        settingsRefs.doctorSummaryBadge.textContent = passCount + '/' + rows.length + ' 项正常';
+        settingsRefs.doctorSummaryBadge.setAttribute('data-tone', passCount === rows.length ? 'good' : 'warn');
       }
 
       // Render recent handoffs
@@ -1939,16 +2391,29 @@
       var recent = (data && Array.isArray(data.recentHandoffs) && data.recentHandoffs.length > 0)
         ? data.recentHandoffs
         : (lineage && Array.isArray(lineage.history) ? lineage.history : []);
+      settingsRefs.historyCountBadge.textContent = (recent ? recent.length : 0) + ' 条';
       if (!recent || recent.length === 0) {
         settingsRefs.historyList.appendChild(createEl(doc, 'div', 'ah-muted', '暂无交接记录'));
       } else {
         for (var h = 0; h < recent.length; h++) {
           var item = recent[h] || {};
           var hEl = createEl(doc, 'div', 'ah-hist-item');
+          var hTop = createEl(doc, 'div', 'ah-hist-top');
+          var seqNum = resolvePositiveInt(item.handoffNumber) || resolvePositiveInt(item.chainDepth);
+          if (seqNum > 0) {
+            hTop.appendChild(createEl(doc, 'span', 'ah-hist-num', '续接 #' + seqNum));
+          }
           var oldShort = String(item.oldConversationId || '').slice(0, 8) || '--------';
           var newShort = String(item.newConversationId || '').slice(0, 8) || '--------';
-          var depthTag = item.chainDepth ? ' · 第 ' + item.chainDepth + ' 代' : '';
-          hEl.appendChild(createEl(doc, 'div', 'ah-hist-ids', oldShort + ' → ' + newShort + depthTag));
+          hTop.appendChild(createEl(doc, 'span', 'ah-hist-chip', oldShort + ' → ' + newShort));
+          if (item.chainDepth) {
+            hTop.appendChild(createEl(doc, 'span', 'ah-hist-depth', '第 ' + item.chainDepth + ' 代'));
+          }
+          hEl.appendChild(hTop);
+          var histTitle = typeof item.title === 'string' ? item.title.trim() : '';
+          if (histTitle) {
+            hEl.appendChild(createEl(doc, 'div', 'ah-hist-title', histTitle));
+          }
           hEl.appendChild(createEl(doc, 'div', 'ah-hist-path', String(item.archivePath || '')));
           settingsRefs.historyList.appendChild(hEl);
         }
