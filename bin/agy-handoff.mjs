@@ -820,9 +820,13 @@ function runWindowsPowerShell(psScript, { env = process.env, spawnSyncFn = spawn
   const wrappedScript = psScript.includes('[Console]::OutputEncoding')
     ? psScript
     : `${utf8Preamble}\n${psScript}`;
+  const useEncoded = spawnSyncFn === spawnSync;
+  const psArgs = useEncoded
+    ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(wrappedScript, 'utf16le').toString('base64')]
+    : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', wrappedScript];
   const res = spawnSyncFn(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', wrappedScript],
+    psArgs,
     {
       encoding: 'utf8',
       timeout: timeoutMs,

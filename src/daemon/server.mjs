@@ -309,9 +309,13 @@ function inspectWindowsShortcutsViaPowerShell({ env = process.env, spawnSyncFn =
   ].join('\n');
 
   try {
+    const psArgs =
+      spawnSyncFn === spawnSync
+        ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')]
+        : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript];
     const res = spawnSyncFn(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      psArgs,
       {
         encoding: 'utf8',
         timeout: 5000,
@@ -390,9 +394,13 @@ export function inspectRunningAntigravityProcessWindows({
   ].join('\n');
 
   try {
+    const psArgs =
+      spawnSyncFn === spawnSync
+        ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')]
+        : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript];
     const res = spawnSyncFn(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      psArgs,
       {
         encoding: 'utf8',
         timeout: 5000,
@@ -1285,9 +1293,12 @@ export async function startAutoHandoffDaemon({
 
     try {
       const execFn = execFileFn || execFileAsync;
+      const psArgs = !execFileFn
+        ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')]
+        : ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript];
       await execFn(
         'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+        psArgs,
         {
           encoding: 'utf8',
           timeout: 8000,

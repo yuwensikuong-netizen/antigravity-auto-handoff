@@ -907,7 +907,8 @@ test('win32 live isolated: .lnk patching skips wscript.exe wrapper (reporting sk
       '$s4.Arguments = "";',
       '$s4.Save();',
     ].join('\n');
-    const mkRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', setupPs], {
+    const setupPsEncoded = Buffer.from(setupPs, 'utf16le').toString('base64');
+    const mkRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', setupPsEncoded], {
       encoding: 'utf8',
       windowsHide: true,
     });
@@ -942,7 +943,8 @@ test('win32 live isolated: .lnk patching skips wscript.exe wrapper (reporting sk
       `};`,
       '$r | ConvertTo-Json -Compress;',
     ].join('\n');
-    const readRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', readPs], {
+    const readPsEncoded = Buffer.from(readPs, 'utf16le').toString('base64');
+    const readRes = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', readPsEncoded], {
       encoding: 'utf8',
       windowsHide: true,
     });
