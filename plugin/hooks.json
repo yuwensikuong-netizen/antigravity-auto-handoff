@@ -1,0 +1,11 @@
+{
+  "auto-handoff-stop-notifier": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./stop-hook.sh",
+        "timeout": 3
+      }
+    ]
+  }
+}

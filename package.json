@@ -1,0 +1,50 @@
+{
+  "name": "antigravity-auto-handoff",
+  "version": "1.0.0",
+  "description": "Zero-dependency Antigravity context monitor and automated conversation handoff engine",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/yuwensikuong-netizen/antigravity-auto-handoff#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuwensikuong-netizen/antigravity-auto-handoff.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yuwensikuong-netizen/antigravity-auto-handoff/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "auto-handoff",
+    "context-monitor",
+    "prefix-cache",
+    "devtools",
+    "cdp",
+    "windows",
+    "linux",
+    "macos"
+  ],
+  "bin": {
+    "agy-handoff": "./bin/agy-handoff.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "plugin/",
+    "scripts/",
+    "docs/",
+    "点我一键启动或设置.sh",
+    "点我一键启动或设置.bat",
+    "README.md",
+    "README.en.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "check": "node -e \"import { readdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; const files = []; const walk = (d) => { try { for (const e of readdirSync(d, { withFileTypes: true })) { const p = d + '/' + e.name; if (e.isDirectory()) walk(p); else if (/\\.(m?js)$/.test(e.name)) files.push(p); } } catch {} }; ['src', 'bin', 'plugin', 'tests'].forEach(walk); for (const f of files) execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' }); console.log('Checked', files.length, 'files');\"",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/e2e-live-verify.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

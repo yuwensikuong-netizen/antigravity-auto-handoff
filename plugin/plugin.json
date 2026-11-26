@@ -1,0 +1,15 @@
+{
+  "name": "antigravity-auto-handoff",
+  "displayName": "Antigravity 自动续接助手",
+  "version": "1.0.0",
+  "description": "Antigravity 轻量级上下文监控与自动交接续跑插件：仅通过 Stop Hook 静默通知本地守护进程，零注入不污染 Prefix Cache。",
+  "author": {
+    "name": "Antigravity Auto Handoff"
+  },
+  "keywords": [
+    "antigravity",
+    "handoff",
+    "context-monitor",
+    "auto-continue"
+  ]
+}

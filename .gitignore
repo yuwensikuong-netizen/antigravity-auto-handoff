@@ -1,0 +1,12 @@
+node_modules/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.bak
+.env*
+coverage/
+.nyc_output/
+*.tgz
+*.zip
+点我一键启动或设置.desktop

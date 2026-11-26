@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node-version: ['22', '24']
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Syntax check (JS/MJS)
+        run: npm run check
+
+      - name: Syntax check (Unix shell scripts)
+        if: runner.os != 'Windows'
+        run: bash -n scripts/*.sh plugin/*.sh 点我一键启动或设置.sh
+
+      - name: PowerShell 7 (pwsh) AST & isolated Windows installer/uninstaller smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in @('scripts/install-windows.ps1', 'scripts/uninstall-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_ }
+              exit 1
+            }
+          }
+
+          $pkgVersion = (Get-Content -LiteralPath 'package.json' -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          $testHome = Join-Path $env:RUNNER_TEMP "agy ci pwsh-$($env:GITHUB_RUN_ID)-$((Get-Random))"
+          New-Item -ItemType Directory -Force -Path $testHome | Out-Null
+          try {
+            $nodeExe = (Get-Command node).Source
+            & ./scripts/install-windows.ps1 -NoAutostart -HomeDir $testHome -NodeBin $nodeExe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            $cmdWrapper = Join-Path $testHome '.local\bin\agy-handoff.cmd'
+            $hooksJson = Join-Path $testHome '.gemini\config\plugins\antigravity-auto-handoff\hooks.json'
+            $argvJson = Join-Path $testHome '.antigravity\argv.json'
+            $daemonVbs = Join-Path $testHome '.gemini\antigravity\auto-handoff\AntigravityAutoHandoffDaemon.vbs'
+            foreach ($expected in @($cmdWrapper, $hooksJson, $argvJson, $daemonVbs)) {
+              if (-not (Test-Path -LiteralPath $expected -PathType Leaf)) {
+                throw "Expected installed file missing: $expected"
+              }
+            }
+
+            $verOut = (& $cmdWrapper --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $verOut -ne $pkgVersion) {
+              throw "agy-handoff.cmd --version mismatch (exit=$LASTEXITCODE, out='$verOut', expected='$pkgVersion')"
+            }
+
+            & ./scripts/uninstall-windows.ps1 -NoAutostart -PurgeData -Yes -HomeDir $testHome
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            foreach ($removed in @($cmdWrapper, $hooksJson, $daemonVbs)) {
+              if (Test-Path -LiteralPath $removed) {
+                throw "Expected file to be removed on uninstall: $removed"
+              }
+            }
+          } finally {
+            if (Test-Path -LiteralPath $testHome) {
+              Remove-Item -LiteralPath $testHome -Recurse -Force
+            }
+          }
+
+      - name: Windows PowerShell 5.1 AST & isolated Windows installer/uninstaller smoke test
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in @('scripts/install-windows.ps1', 'scripts/uninstall-windows.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_ }
+              exit 1
+            }
+          }
+
+          $pkgVersion = (Get-Content -LiteralPath 'package.json' -Raw -Encoding UTF8 | ConvertFrom-Json).version
+          $testHome = Join-Path $env:RUNNER_TEMP "agy ci ps51-$($env:GITHUB_RUN_ID)-$((Get-Random))"
+          New-Item -ItemType Directory -Force -Path $testHome | Out-Null
+          try {
+            $nodeExe = (Get-Command node).Source
+            & ./scripts/install-windows.ps1 -NoAutostart -HomeDir $testHome -NodeBin $nodeExe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            $cmdWrapper = Join-Path $testHome '.local\bin\agy-handoff.cmd'
+            $hooksJson = Join-Path $testHome '.gemini\config\plugins\antigravity-auto-handoff\hooks.json'
+            $argvJson = Join-Path $testHome '.antigravity\argv.json'
+            $daemonVbs = Join-Path $testHome '.gemini\antigravity\auto-handoff\AntigravityAutoHandoffDaemon.vbs'
+            foreach ($expected in @($cmdWrapper, $hooksJson, $argvJson, $daemonVbs)) {
+              if (-not (Test-Path -LiteralPath $expected -PathType Leaf)) {
+                throw "Expected installed file missing: $expected"
+              }
+            }
+
+            $verOut = (& $cmdWrapper --version | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $verOut -ne $pkgVersion) {
+              throw "PS 5.1 agy-handoff.cmd --version mismatch (exit=$LASTEXITCODE, out='$verOut', expected='$pkgVersion')"
+            }
+
+            & ./scripts/uninstall-windows.ps1 -NoAutostart -PurgeData -Yes -HomeDir $testHome
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+            foreach ($removed in @($cmdWrapper, $hooksJson, $daemonVbs)) {
+              if (Test-Path -LiteralPath $removed) {
+                throw "Expected file to be removed on uninstall: $removed"
+              }
+            }
+          } finally {
+            if (Test-Path -LiteralPath $testHome) {
+              Remove-Item -LiteralPath $testHome -Recurse -Force
+            }
+          }
+
+      - name: Run unit and integration tests
+        run: npm test
